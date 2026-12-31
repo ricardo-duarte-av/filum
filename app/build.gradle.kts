@@ -99,6 +99,11 @@ kotlin {
     }
 }
 
+// CI's plain unit-test step skips the (slow) Roborazzi screenshot tests.
+tasks.withType<Test>().configureEach {
+    if (providers.gradleProperty("filum.skipScreenshots").isPresent) exclude("**/screenshots/**")
+}
+
 roborazzi {
     outputDir.set(file("screenshots"))
 }
@@ -133,6 +138,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.paging.compose)
+    implementation(libs.markdown.renderer.m3)
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)

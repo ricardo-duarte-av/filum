@@ -22,6 +22,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Version name
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "FILUM_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            echo "FILUM_VERSION_NAME=nightly-$(date -u +%Y%m%d)-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          fi
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -46,7 +54,7 @@ jobs:
         run: ./gradlew --stacktrace assembleDebug assembleRelease
 
       - name: Unit tests (excluding screenshots)
-        run: ./gradlew --stacktrace testDebugUnitTest --tests 'pt.aguiarvieira.filum.data.*'
+        run: ./gradlew --stacktrace testDebugUnitTest -Pfilum.skipScreenshots=true
 
       - name: Rename APKs
         run: |
@@ -59,6 +67,59 @@ jobs:
           name: filum-apks
           path: out/*.apk
           if-no-files-found: error
+
+  nightly:
+    name: Nightly pre-release
+    # Every push to main refreshes the rolling "nightly" pre-release with its signed release APK.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: nightly-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: filum-apks
+          path: out
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          short=${GITHUB_SHA::7}
+          stamp=$(date -u +%Y%m%d)
+          last=$(git rev-parse -q --verify "refs/tags/nightly^{commit}" || true)
+          # Only replace the release if this commit is newer than the current nightly.
+          if [ -n "$last" ] && ! git merge-base --is-ancestor "$last" "$GITHUB_SHA"; then
+            echo "Current nightly ($last) is not an ancestor of $GITHUB_SHA, skipping."
+            exit 0
+          fi
+          apk="filum-nightly-$stamp-$short.apk"
+          mv out/*-release.apk "out/$apk"
+          {
+            echo "Signed release build of \`main\` at $GITHUB_SHA."
+            echo
+            echo "## Changes"
+            if [ -n "$last" ] && [ "$last" != "$GITHUB_SHA" ]; then
+              git log --no-merges --pretty='- %s (%h)' "$last..$GITHUB_SHA"
+            else
+              git log --no-merges -15 --pretty='- %s (%h)'
+            fi
+          } > notes.md
+          gh release delete nightly --cleanup-tag --yes 2>/dev/null || true
+          git push origin ":refs/tags/nightly" 2>/dev/null || true
+          gh release create nightly "out/$apk" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Nightly $stamp ($short)" \
+            --notes-file notes.md
 
   release:
     name: GitHub Release

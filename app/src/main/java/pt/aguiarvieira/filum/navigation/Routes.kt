@@ -7,8 +7,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class FeedKey(val subreddit: String? = null) : NavKey
 
+/** A post; [focusCommentId] shows a single thread ("continue this thread" / permalinks). */
 @Serializable
-data class PostKey(val postId: String) : NavKey
+data class PostKey(val postId: String, val focusCommentId: String? = null) : NavKey
 
 @Serializable
 data object AccountKey : NavKey

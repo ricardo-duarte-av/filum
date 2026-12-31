@@ -66,6 +66,7 @@ data class LinkDto(
     val distinguished: String? = null,
     @SerialName("upvote_ratio") val upvoteRatio: Double = 0.0,
     @SerialName("crosspost_parent") val crosspostParent: String? = null,
+    @SerialName("suggested_sort") val suggestedSort: String? = null,
 )
 
 @Serializable
@@ -200,3 +201,16 @@ data class TokenResponse(
     val error: String? = null,
     val message: String? = null,
 )
+
+/** `/api/morechildren?api_type=json` response. */
+@Serializable
+data class MoreChildrenResponse(val json: MoreChildrenJson = MoreChildrenJson())
+
+@Serializable
+data class MoreChildrenJson(
+    val errors: List<JsonElement> = emptyList(),
+    val data: MoreChildrenData? = null,
+)
+
+@Serializable
+data class MoreChildrenData(val things: List<Thing> = emptyList())

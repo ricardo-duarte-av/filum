@@ -6,6 +6,7 @@ import pt.aguiarvieira.filum.data.reddit.FeedPage
 import pt.aguiarvieira.filum.data.reddit.FeedSort
 import pt.aguiarvieira.filum.data.reddit.RedditApi
 import pt.aguiarvieira.filum.data.reddit.TimeRange
+import pt.aguiarvieira.filum.data.reddit.toCommentNodes
 import pt.aguiarvieira.filum.data.reddit.toCommentTree
 import pt.aguiarvieira.filum.data.reddit.toFeedPage
 import pt.aguiarvieira.filum.model.CommentNode
@@ -36,8 +37,12 @@ class PostRepository(
         return page
     }
 
-    suspend fun postWithComments(postId: String, sort: CommentSort? = null): PostWithComments {
-        val listings = api.comments(postId, sort)
+    suspend fun postWithComments(
+        postId: String,
+        sort: CommentSort? = null,
+        focusCommentId: String? = null,
+    ): PostWithComments {
+        val listings = api.comments(postId, sort, focusCommentId = focusCommentId)
         val now = nowEpochSec()
         val post = listings.getOrNull(0)?.toFeedPage(json, now)?.posts?.firstOrNull()
             ?: cache[postId]
@@ -45,5 +50,25 @@ class PostRepository(
         cache[post.id] = post
         val comments = listings.getOrNull(1)?.toCommentTree(json, now).orEmpty()
         return PostWithComments(post, comments)
+    }
+
+    /**
+     * Expands a "more" node. Returns the nodes that replace it; when it held more than 100 ids, a
+     * smaller "more" with the remainder is appended.
+     */
+    suspend fun loadMore(linkFullname: String, more: CommentNode.More, sort: CommentSort?): List<CommentNode> {
+        val batch = more.childIds.take(MORE_BATCH)
+        val things = api.moreChildren(linkFullname, batch, sort)
+        val nodes = CommentTree.assemble(things.toCommentNodes(json, nowEpochSec()))
+        val rest = more.childIds.drop(MORE_BATCH)
+        return if (rest.isEmpty()) {
+            nodes
+        } else {
+            nodes + more.copy(id = rest.first(), count = (more.count - batch.size).coerceAtLeast(rest.size), childIds = rest)
+        }
+    }
+
+    private companion object {
+        const val MORE_BATCH = 100
     }
 }

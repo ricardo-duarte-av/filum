@@ -12,6 +12,7 @@ sealed interface CommentNode {
         override val id: String,
         override val depth: Int,
         val fullname: String,
+        val parentFullname: String,
         val author: String,
         val body: String,
         val score: Int,
@@ -22,6 +23,7 @@ sealed interface CommentNode {
         val flair: String?,
         val vote: Vote,
         val isStickied: Boolean,
+        val isEdited: Boolean = false,
         val replies: List<CommentNode>,
     ) : CommentNode
 

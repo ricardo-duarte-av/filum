@@ -17,6 +17,7 @@ coil = "3.7.0"
 datastore = "1.4.0-alpha01"
 browser = "1.10.0"
 paging = "3.6.0-alpha01"
+markdown = "0.47.0"
 # tests / screenshots
 junit = "4.13.2"
 androidxJunit = "1.4.0-alpha04"
@@ -59,6 +60,7 @@ androidx-datastore-preferences = { module = "androidx.datastore:datastore-prefer
 androidx-paging-compose = { module = "androidx.paging:paging-compose", version.ref = "paging" }
 androidx-paging-common = { module = "androidx.paging:paging-common", version.ref = "paging" }
 androidx-paging-testing = { module = "androidx.paging:paging-testing", version.ref = "paging" }
+markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdown" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 

@@ -11,6 +11,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import pt.aguiarvieira.filum.data.reddit.dto.AccountDto
 import pt.aguiarvieira.filum.data.reddit.dto.Listing
+import pt.aguiarvieira.filum.data.reddit.dto.MoreChildrenResponse
 import pt.aguiarvieira.filum.data.reddit.dto.SubredditDto
 import pt.aguiarvieira.filum.data.reddit.dto.Thing
 
@@ -42,6 +43,11 @@ enum class CommentSort(val param: String, val label: String) {
     Controversial("controversial", "Controversial"),
     Old("old", "Old"),
     QA("qa", "Q&A"),
+    ;
+
+    companion object {
+        fun fromParam(param: String?): CommentSort? = entries.firstOrNull { it.param == param }
+    }
 }
 
 class RedditApiException(val status: Int, message: String) : Exception(message)
@@ -87,6 +93,23 @@ class RedditApi(private val http: RedditHttp, private val json: Json) {
             depth?.let { parameter("depth", it) }
             if (focusCommentId != null) parameter("context", 3)
         }
+    }
+
+    /** Expands a "more" node. At most 100 ids per call; the things come back flat (use parent_id). */
+    suspend fun moreChildren(
+        linkFullname: String,
+        childIds: List<String>,
+        sort: CommentSort? = null,
+    ): List<Thing> {
+        val response = get("api/morechildren", MoreChildrenResponse.serializer()) {
+            parameter("api_type", "json")
+            parameter("link_id", linkFullname)
+            parameter("children", childIds.take(100).joinToString(","))
+            parameter("limit_children", false)
+            sort?.let { parameter("sort", it.param) }
+        }
+        if (response.json.errors.isNotEmpty()) throw RedditApiException(400, "Reddit refused to load more comments")
+        return response.json.data?.things.orEmpty()
     }
 
     suspend fun subredditAbout(name: String): SubredditDto =

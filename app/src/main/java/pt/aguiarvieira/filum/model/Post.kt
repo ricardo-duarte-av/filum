@@ -25,6 +25,8 @@ data class Post(
     val isStickied: Boolean = false,
     val vote: Vote = Vote.None,
     val isSaved: Boolean = false,
+    /** Sort the author/mods suggest for the comments (Reddit's `suggested_sort`). */
+    val suggestedCommentSort: String? = null,
 )
 
 enum class Vote(val dir: Int) { Up(1), None(0), Down(-1) }

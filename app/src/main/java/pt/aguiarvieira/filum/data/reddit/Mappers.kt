@@ -7,6 +7,7 @@ import pt.aguiarvieira.filum.data.reddit.dto.Kinds
 import pt.aguiarvieira.filum.data.reddit.dto.LinkDto
 import pt.aguiarvieira.filum.data.reddit.dto.Listing
 import pt.aguiarvieira.filum.data.reddit.dto.MoreDto
+import pt.aguiarvieira.filum.data.reddit.dto.Thing
 import pt.aguiarvieira.filum.model.CommentNode
 import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.model.PostMedia
@@ -106,6 +107,7 @@ fun LinkDto.toPost(nowEpochSec: Long): Post = Post(
     isStickied = stickied,
     vote = likes.toVote(),
     isSaved = saved,
+    suggestedCommentSort = suggestedSort?.takeIf { it.isNotBlank() },
 )
 
 data class FeedPage(val posts: List<Post>, val after: String?)
@@ -120,7 +122,11 @@ fun Listing.toFeedPage(json: Json, nowEpochSec: Long): FeedPage = FeedPage(
 
 /** Parses the comment listing (second element of `/comments/{id}`) into a tree. */
 fun Listing.toCommentTree(json: Json, nowEpochSec: Long): List<CommentNode> =
-    data.children.mapNotNull { thing ->
+    data.children.toCommentNodes(json, nowEpochSec)
+
+/** Comment / more things to nodes; nested `replies` listings become children. */
+fun List<Thing>.toCommentNodes(json: Json, nowEpochSec: Long): List<CommentNode> =
+    mapNotNull { thing ->
         when (thing.kind) {
             Kinds.COMMENT -> runCatching { json.decodeFromJsonElement(CommentDto.serializer(), thing.data) }
                 .getOrNull()
@@ -140,6 +146,7 @@ private fun CommentDto.toNode(json: Json, nowEpochSec: Long): CommentNode.Item {
         id = id,
         depth = depth,
         fullname = name,
+        parentFullname = parentId,
         author = author,
         body = body,
         score = score,

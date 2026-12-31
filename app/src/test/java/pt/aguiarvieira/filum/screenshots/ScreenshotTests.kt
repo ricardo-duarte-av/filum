@@ -16,7 +16,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import pt.aguiarvieira.filum.data.CommentTree
 import pt.aguiarvieira.filum.data.ContentFilters
+import pt.aguiarvieira.filum.data.reddit.CommentSort
+import pt.aguiarvieira.filum.sample.SampleComments
 import pt.aguiarvieira.filum.data.reddit.FeedSort
 import pt.aguiarvieira.filum.data.reddit.RateLimit
 import pt.aguiarvieira.filum.data.reddit.TimeRange
@@ -65,7 +68,22 @@ class ScreenshotTests {
     }
 
     @Test fun post_detail_dark() = snap("post_detail_dark", dark = true) {
-        PostDetailScreen(post = SamplePosts.byId("s1"), onBack = {})
+        PostDetailScreen(
+            post = SamplePosts.byId("s1"),
+            onBack = {},
+            rows = CommentTree.flatten(SampleComments.thread, SampleComments.collapsed),
+            sort = CommentSort.Confidence,
+        )
+    }
+
+    @Test fun post_comments_light() = snap("post_comments_light", dark = false) {
+        PostDetailScreen(
+            post = SamplePosts.byId("s4"),
+            onBack = {},
+            rows = CommentTree.flatten(SampleComments.thread, emptySet()),
+            sort = CommentSort.Top,
+            loadingMore = setOf("m:t1_c1:c9"),
+        )
     }
 
     @Test fun setup_light() = snap("setup_light", dark = false) {

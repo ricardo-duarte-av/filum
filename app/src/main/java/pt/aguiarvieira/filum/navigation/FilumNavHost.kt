@@ -4,6 +4,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.material3.HorizontalSharedAxisNavigationTransitions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -14,6 +15,9 @@ import androidx.navigation3.ui.NavDisplay
 import pt.aguiarvieira.filum.model.FeedTarget
 import pt.aguiarvieira.filum.ui.account.AccountRoute
 import pt.aguiarvieira.filum.ui.feed.FeedRoute
+import pt.aguiarvieira.filum.ui.markdown.LocalRedditLinkHandler
+import pt.aguiarvieira.filum.ui.markdown.RedditLink
+import pt.aguiarvieira.filum.ui.markdown.openInCustomTab
 import pt.aguiarvieira.filum.ui.motion.ContainerTransformDestination
 import pt.aguiarvieira.filum.ui.motion.Destination
 import pt.aguiarvieira.filum.ui.motion.LocalSharedTransitionScope
@@ -24,6 +28,7 @@ import pt.aguiarvieira.filum.ui.setup.ClientSetupRoute
 fun FilumNavHost(accountName: String?) {
     val backStack = rememberNavBackStack(FeedKey())
     val density = LocalDensity.current
+    val context = LocalContext.current
     val scrim = HorizontalSharedAxisNavigationTransitions.scrimColor
     val pop: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
     // Keys must be unique in the back stack: re-opening something already open brings it to the top
@@ -45,8 +50,20 @@ fun FilumNavHost(accountName: String?) {
         if (backStack.isEmpty()) backStack.add(key) else backStack[0] = key
     }
 
+    val linkHandler: (RedditLink) -> Unit = { link ->
+        when (link) {
+            is RedditLink.Subreddit -> openSubreddit(link.name)
+            is RedditLink.Post -> navigate(PostKey(link.postId, link.commentId))
+            is RedditLink.User -> openInCustomTab(context, "https://www.reddit.com/user/${link.name}")
+            is RedditLink.External -> openInCustomTab(context, link.url)
+        }
+    }
+
     SharedTransitionLayout {
-        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+        CompositionLocalProvider(
+            LocalSharedTransitionScope provides this,
+            LocalRedditLinkHandler provides linkHandler,
+        ) {
             NavDisplay(
                 backStack = backStack,
                 onBack = pop,
@@ -91,8 +108,20 @@ fun FilumNavHost(accountName: String?) {
                             )
                         }
                     }
-                    entry<PostKey>(metadata = ContainerTransformDestination.metadata) { key ->
-                        Destination { PostRoute(postId = key.postId, onBack = pop, onOpenSubreddit = openSubreddit) }
+                    entry<PostKey>(
+                        // Posts opened from a card morph out of it; focused threads use shared axis.
+                        metadata = { key: PostKey -> if (key.focusCommentId == null) ContainerTransformDestination.metadata else emptyMap() },
+                    ) { key ->
+                        Destination {
+                            PostRoute(
+                                postId = key.postId,
+                                focusCommentId = key.focusCommentId,
+                                onBack = pop,
+                                onOpenSubreddit = openSubreddit,
+                                onOpenThread = { postId, commentId -> navigate(PostKey(postId, commentId)) },
+                                useContainerTransform = key.focusCommentId == null,
+                            )
+                        }
                     }
                     entry<AccountKey> {
                         Destination {

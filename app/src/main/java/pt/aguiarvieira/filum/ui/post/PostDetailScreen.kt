@@ -1,47 +1,63 @@
 package pt.aguiarvieira.filum.ui.post
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.OutlinedButton
-import pt.aguiarvieira.filum.model.CommentNode
-import pt.aguiarvieira.filum.ui.feed.formatCount
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Reply
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
+import pt.aguiarvieira.filum.data.CommentRow
+import pt.aguiarvieira.filum.data.reddit.CommentSort
+import pt.aguiarvieira.filum.data.rowKey
+import pt.aguiarvieira.filum.model.CommentNode
 import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.ui.feed.MediaPreview
 import pt.aguiarvieira.filum.ui.feed.PostMetaLine
 import pt.aguiarvieira.filum.ui.feed.PostStats
+import pt.aguiarvieira.filum.ui.feed.formatCount
+import pt.aguiarvieira.filum.ui.markdown.RedditMarkdown
 import pt.aguiarvieira.filum.ui.motion.SharedKeys
 import pt.aguiarvieira.filum.ui.motion.containerTransform
 
@@ -50,14 +66,33 @@ fun PostDetailScreen(
     post: Post,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    comments: List<CommentNode>? = null,
+    rows: List<CommentRow>? = null,
+    sort: CommentSort? = null,
+    loadingMore: Set<String> = emptySet(),
     error: String? = null,
+    isFocusedThread: Boolean = false,
+    /** Set when this screen is the far end of the post card's container transform. */
+    useContainerTransform: Boolean = true,
     onRetry: () -> Unit = {},
+    onSortChange: (CommentSort) -> Unit = {},
+    onToggleCollapse: (String) -> Unit = {},
+    onLoadMore: (CommentNode.More) -> Unit = {},
+    onContinueThread: (CommentNode.More) -> Unit = {},
+    onViewAllComments: () -> Unit = {},
     onOpenSubreddit: ((String) -> Unit)? = null,
 ) {
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val motion = MaterialTheme.motionScheme
     Scaffold(
-        // The whole screen is the far end of the card's container transform.
-        modifier = modifier.containerTransform(SharedKeys.postContainer(post.id), MaterialTheme.shapes.large),
+        modifier = modifier
+            .then(
+                if (useContainerTransform) {
+                    Modifier.containerTransform(SharedKeys.postContainer(post.id), MaterialTheme.shapes.large)
+                } else {
+                    Modifier
+                },
+            )
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = { Text("r/${post.subreddit}") },
@@ -66,6 +101,8 @@ fun PostDetailScreen(
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                     }
                 },
+                actions = { CommentSortMenu(sort, onSortChange) },
+                scrollBehavior = scrollBehavior,
             )
         },
     ) { padding ->
@@ -73,25 +110,51 @@ fun PostDetailScreen(
             LazyColumn(
                 contentPadding = PaddingValues(
                     top = padding.calculateTopPadding(),
-                    bottom = padding.calculateBottomPadding() + 96.dp,
+                    bottom = padding.calculateBottomPadding() + 112.dp,
                 ),
             ) {
-                item(key = "header") {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        PostMetaLine(post, onOpenSubreddit = onOpenSubreddit)
-                        Text(post.title, style = MaterialTheme.typography.headlineSmallEmphasized)
-                        post.media?.let {
-                            MediaPreview(it, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large))
+                item(key = "header", contentType = "header") {
+                    PostHeader(post, onOpenSubreddit)
+                }
+                item(key = "comments-title", contentType = "title") {
+                    Column {
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Rounded.Forum, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text(
+                                "${formatCount(post.commentCount)} comments",
+                                style = MaterialTheme.typography.titleMediumEmphasized,
+                                modifier = Modifier.weight(1f),
+                            )
+                            sort?.let {
+                                Text(it.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
-                        post.body?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                        PostStats(post)
+                    }
+                }
+                if (isFocusedThread) {
+                    item(key = "focus-banner", contentType = "banner") {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Row(
+                                Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Single comment thread", style = MaterialTheme.typography.labelLargeEmphasized, modifier = Modifier.weight(1f))
+                                TextButton(onClick = onViewAllComments) { Text("View all comments") }
+                            }
+                        }
                     }
                 }
                 when {
-                    error != null -> item(key = "comments-error") {
+                    error != null -> item(key = "comments-error", contentType = "status") {
                         Column(
                             Modifier.fillMaxWidth().padding(32.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -101,14 +164,35 @@ fun PostDetailScreen(
                             OutlinedButton(onClick = onRetry) { Text("Retry") }
                         }
                     }
-                    comments == null -> item(key = "comments-loading") {
+                    rows == null -> item(key = "comments-loading", contentType = "status") {
                         Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                             LoadingIndicator(Modifier.size(48.dp))
                         }
                     }
-                    else -> {
-                        val flat = comments.flatten()
-                        items(flat, key = { (if (it is CommentNode.More) "more:" else "c:") + it.id }) { node -> CommentRow(node) }
+                    rows.isEmpty() -> item(key = "comments-empty", contentType = "status") {
+                        Text(
+                            "No comments yet",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
+                        )
+                    }
+                    else -> items(rows, key = { it.key }, contentType = { if (it.node is CommentNode.More) "more" else "comment" }) { row ->
+                        val itemModifier = Modifier.animateItem(
+                            fadeInSpec = motion.defaultEffectsSpec(),
+                            placementSpec = motion.defaultSpatialSpec(),
+                            fadeOutSpec = motion.fastEffectsSpec(),
+                        )
+                        when (val node = row.node) {
+                            is CommentNode.Item -> CommentItem(row, onToggleCollapse, itemModifier)
+                            is CommentNode.More -> MoreItem(
+                                more = node,
+                                loading = rowKey(node) in loadingMore,
+                                onLoadMore = onLoadMore,
+                                onContinueThread = onContinueThread,
+                                modifier = itemModifier,
+                            )
+                        }
                     }
                 }
             }
@@ -129,49 +213,40 @@ fun PostDetailScreen(
     }
 }
 
-private fun List<CommentNode>.flatten(): List<CommentNode> = buildList {
-    fun walk(nodes: List<CommentNode>) {
-        nodes.forEach { node ->
-            add(node)
-            if (node is CommentNode.Item) walk(node.replies)
+@Composable
+private fun PostHeader(post: Post, onOpenSubreddit: ((String) -> Unit)?) {
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PostMetaLine(post, onOpenSubreddit = onOpenSubreddit)
+        Text(post.title, style = MaterialTheme.typography.headlineSmallEmphasized)
+        post.media?.let {
+            MediaPreview(it, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large))
         }
+        post.body?.let { RedditMarkdown(it, style = MaterialTheme.typography.bodyLarge) }
+        PostStats(post)
     }
-    walk(this@flatten)
 }
 
-/** Minimal thread row for M1. M3 brings collapsing, markdown and "load more". */
 @Composable
-private fun CommentRow(node: CommentNode) {
-    val indent = (node.depth.coerceAtMost(8) * 12).dp
-    Row(Modifier.padding(start = 16.dp + indent, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
-        if (node.depth > 0) {
-            Box(
-                Modifier
-                    .padding(end = 10.dp)
-                    .width(2.dp)
-                    .heightIn(min = 24.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraSmall),
-            )
+private fun CommentSortMenu(current: CommentSort?, onSelect: (CommentSort) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = "Sort comments")
         }
-        when (node) {
-            is CommentNode.Item -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    buildString {
-                        append("u/").append(node.author)
-                        if (node.isSubmitter) append(" · OP")
-                        append(" · ").append(if (node.scoreHidden) "–" else formatCount(node.score))
-                        append(" · ").append(node.ageLabel)
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            CommentSort.entries.forEach { sort ->
+                DropdownMenuItem(
+                    text = { Text(sort.label) },
+                    trailingIcon = { if (sort == current) Icon(Icons.Rounded.Check, contentDescription = "Selected") },
+                    onClick = {
+                        open = false
+                        onSelect(sort)
                     },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (node.isSubmitter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(node.body, style = MaterialTheme.typography.bodyMedium)
             }
-            is CommentNode.More -> Text(
-                if (node.isContinueThread) "Continue this thread" else "${node.count} more replies",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
         }
     }
 }
