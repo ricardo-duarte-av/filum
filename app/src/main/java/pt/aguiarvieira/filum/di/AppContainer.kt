@@ -10,7 +10,10 @@ import pt.aguiarvieira.filum.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import pt.aguiarvieira.filum.data.CommunityRepository
 import pt.aguiarvieira.filum.data.DraftStore
+import pt.aguiarvieira.filum.data.UserRepository
+import pt.aguiarvieira.filum.data.media.MediaUploader
 import pt.aguiarvieira.filum.data.InteractionRepository
 import pt.aguiarvieira.filum.data.LinkInbox
 import pt.aguiarvieira.filum.data.Messenger
@@ -64,7 +67,9 @@ class AppContainer(context: Context) {
     /** Outlives screens: writes started from a closing sheet or dialog still finish. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val messenger = Messenger()
-    val interactions = InteractionRepository(api, auth, posts, json, messenger, appScope)
+    val interactions by lazy { InteractionRepository(api, auth, posts, json, messenger, appScope, MediaUploader(mediaHttp)) }
+    val communities = CommunityRepository(api, json)
+    val users = UserRepository(api, posts, json)
     val drafts = DraftStore()
     val links = LinkInbox()
 

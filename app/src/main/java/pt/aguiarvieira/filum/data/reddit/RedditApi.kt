@@ -17,6 +17,7 @@ import kotlinx.serialization.json.JsonObject
 import pt.aguiarvieira.filum.data.reddit.dto.AccountDto
 import pt.aguiarvieira.filum.data.reddit.dto.FlairDto
 import pt.aguiarvieira.filum.data.reddit.dto.JsonApiResponse
+import pt.aguiarvieira.filum.data.reddit.dto.MediaLeaseDto
 import pt.aguiarvieira.filum.data.reddit.dto.RulesResponse
 import pt.aguiarvieira.filum.data.reddit.dto.SubmitData
 import pt.aguiarvieira.filum.data.reddit.dto.ThingsData
@@ -62,7 +63,18 @@ enum class CommentSort(val param: String, val label: String) {
 
 class RedditApiException(val status: Int, message: String) : Exception(message)
 
-enum class SubmitKind(val param: String) { Self("self"), Link("link") }
+enum class SubmitKind(val param: String) { Self("self"), Link("link"), Image("image") }
+
+enum class SearchSort(val param: String, val label: String) {
+    Relevance("relevance", "Relevance"),
+    Hot("hot", "Hot"),
+    Top("top", "Top"),
+    New("new", "New"),
+    Comments("comments", "Most comments"),
+    ;
+
+    val hasTimeRange: Boolean get() = this == Top || this == Relevance || this == Comments
+}
 
 /** What a report is about: a subreddit rule, a site-wide rule, or free text. */
 sealed interface ReportReason {
@@ -78,18 +90,18 @@ class RedditApi(private val http: RedditHttp, private val json: Json) {
     suspend fun me(): AccountDto = get("api/v1/me", AccountDto.serializer())
 
     /**
-     * A feed of links. [subreddit] null = the front page (subscriptions when logged in), or names
-     * such as "popular", "all", "androiddev", or multis joined with '+'.
+     * A feed of links. [basePath] null = the front page (subscriptions when logged in), else e.g.
+     * `r/popular`, `r/androiddev`, `r/a+b` or a custom feed's `user/name/m/feed`.
      */
     suspend fun feed(
-        subreddit: String?,
+        basePath: String?,
         sort: FeedSort,
         time: TimeRange? = null,
         after: String? = null,
         limit: Int = 25,
     ): Listing {
-        val effectiveSort = if (subreddit != null && sort == FeedSort.Best) FeedSort.Hot else sort
-        val path = if (subreddit == null) effectiveSort.path else "r/$subreddit/${effectiveSort.path}"
+        val effectiveSort = if (basePath != null && sort == FeedSort.Best) FeedSort.Hot else sort
+        val path = if (basePath == null) effectiveSort.path else "$basePath/${effectiveSort.path}"
         return get(path, Listing.serializer()) {
             parameter("limit", limit)
             after?.let { parameter("after", it) }
@@ -137,6 +149,130 @@ class RedditApi(private val http: RedditHttp, private val json: Json) {
             SubredditDto.serializer(),
             get("r/$name/about", Thing.serializer()).data,
         )
+
+    // ---- Discovery, profiles, inbox ----
+
+    suspend fun mySubreddits(after: String? = null): Listing = get("subreddits/mine/subscriber", Listing.serializer()) {
+        parameter("limit", 100)
+        after?.let { parameter("after", it) }
+    }
+
+    suspend fun myMultis(): List<Thing> = get("api/multi/mine", ListSerializer(Thing.serializer()))
+
+    suspend fun searchPosts(
+        query: String,
+        subreddit: String?,
+        sort: SearchSort,
+        time: TimeRange?,
+        after: String?,
+        limit: Int,
+    ): Listing = get(if (subreddit != null) "r/$subreddit/search" else "search", Listing.serializer()) {
+        parameter("q", query)
+        parameter("type", "link")
+        parameter("sort", sort.param)
+        if (sort.hasTimeRange) parameter("t", (time ?: TimeRange.All).param)
+        if (subreddit != null) parameter("restrict_sr", "on")
+        parameter("limit", limit)
+        after?.let { parameter("after", it) }
+    }
+
+    suspend fun searchSubreddits(query: String, after: String?, limit: Int): Listing =
+        get("subreddits/search", Listing.serializer()) {
+            parameter("q", query)
+            parameter("limit", limit)
+            parameter("include_over_18", "on")
+            after?.let { parameter("after", it) }
+        }
+
+    suspend fun searchUsers(query: String, after: String?, limit: Int): Listing =
+        get("users/search", Listing.serializer()) {
+            parameter("q", query)
+            parameter("limit", limit)
+            after?.let { parameter("after", it) }
+        }
+
+    suspend fun userAbout(name: String): AccountDto =
+        json.decodeFromJsonElement(AccountDto.serializer(), get("user/$name/about", Thing.serializer()).data)
+
+    /** [where]: overview, submitted, comments, saved, upvoted, downvoted, hidden. */
+    suspend fun userListing(name: String, where: String, sort: String?, after: String?, limit: Int): Listing =
+        get("user/$name/$where", Listing.serializer()) {
+            parameter("limit", limit)
+            sort?.let { parameter("sort", it) }
+            after?.let { parameter("after", it) }
+        }
+
+    /** [where]: inbox, unread, messages, comments, selfreply, mentions, sent. */
+    suspend fun messages(where: String, after: String?, limit: Int): Listing =
+        get("message/$where", Listing.serializer()) {
+            parameter("limit", limit)
+            after?.let { parameter("after", it) }
+        }
+
+    suspend fun setSubscribed(subreddit: String, subscribed: Boolean) {
+        post("api/subscribe") {
+            append("action", if (subscribed) "sub" else "unsub")
+            append("sr_name", subreddit)
+            if (subscribed) append("skip_initial_defaults", "true")
+        }
+    }
+
+    suspend fun markRead(fullnames: List<String>) {
+        if (fullnames.isEmpty()) return
+        post("api/read_message") { append("id", fullnames.joinToString(",")) }
+    }
+
+    suspend fun markAllRead() {
+        post("api/read_all_messages") {}
+    }
+
+    suspend fun compose(to: String, subject: String, markdown: String) {
+        postJson("api/compose") {
+            append("to", to)
+            append("subject", subject)
+            append("text", markdown)
+        }
+    }
+
+    /**
+     * Step 1 of an image post: a lease to upload [fileName] straight to Reddit's media bucket.
+     * Returns the raw `{"args": {"action", "fields"}, "asset": {...}}` response.
+     */
+    suspend fun mediaAssetLease(fileName: String, mimeType: String): MediaLeaseDto {
+        val response = http.client.submitForm(
+            url = "api/media/asset.json",
+            formParameters = Parameters.build {
+                append("filepath", fileName)
+                append("mimetype", mimeType)
+            },
+        )
+        val body = response.bodyAsText()
+        if (!response.status.isSuccess()) throw httpError(response)
+        return json.decodeFromString(MediaLeaseDto.serializer(), body)
+    }
+
+    /** Image post: [imageUrl] is the uploaded file's URL from the media bucket. */
+    suspend fun submitImage(
+        subreddit: String,
+        title: String,
+        imageUrl: String,
+        flairId: String?,
+        flairText: String?,
+        nsfw: Boolean,
+        spoiler: Boolean,
+        sendReplies: Boolean,
+    ): JsonObject? = postJson("api/submit") {
+        append("sr", subreddit)
+        append("kind", "image")
+        append("title", title)
+        append("url", imageUrl)
+        flairId?.let { append("flair_id", it) }
+        flairText?.let { append("flair_text", it) }
+        append("nsfw", nsfw.toString())
+        append("spoiler", spoiler.toString())
+        append("sendreplies", sendReplies.toString())
+        append("resubmit", "true")
+    }
 
     // ---- Writes (need a logged-in token with the matching scope) ----
 

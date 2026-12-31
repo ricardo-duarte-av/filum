@@ -36,7 +36,11 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -87,11 +91,13 @@ fun FeedScreen(
     onSortChange: (FeedSort, TimeRange?) -> Unit,
     actions: PostActions,
     modifier: Modifier = Modifier,
-    accountName: String? = null,
-    onOpenAccount: (() -> Unit)? = null,
-    /** Root feeds get a feed picker in the title; pushed feeds get a back arrow. */
-    onSelectFeed: ((FeedTarget) -> Unit)? = null,
+    /** Root feeds open the navigation drawer; pushed feeds get a back arrow. */
+    onOpenDrawer: (() -> Unit)? = null,
+    unreadCount: Int = 0,
+    onSearch: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
+    /** Shown above the posts (subreddit banner and Join button). */
+    header: (@Composable () -> Unit)? = null,
     /** Logged in: "New post" FAB (into this subreddit when it is one). */
     onSubmit: (() -> Unit)? = null,
 ) {
@@ -120,16 +126,22 @@ fun FeedScreen(
         },
         topBar = {
             TopAppBar(
-                title = {
-                    if (onSelectFeed != null) FeedPicker(feed, onSelectFeed) else Text(feed.title)
-                },
+                title = { Text(feed.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 subtitle = {
                     Text(if (sort.hasTimeRange) "${sort.label} · ${(time ?: TimeRange.Day).label}" else sort.label)
                 },
                 navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
+                    when {
+                        onBack != null -> IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        }
+                        onOpenDrawer != null -> IconButton(onClick = onOpenDrawer) {
+                            BadgedBox(badge = { if (unreadCount > 0) Badge() }) {
+                                Icon(
+                                    Icons.Rounded.Menu,
+                                    contentDescription = if (unreadCount > 0) "Menu, $unreadCount unread" else "Menu",
+                                )
+                            }
                         }
                     }
                 },
@@ -138,7 +150,9 @@ fun FeedScreen(
                     IconButton(onClick = { showSort = true }) {
                         Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = "Sort")
                     }
-                    if (onOpenAccount != null) AccountButton(accountName, onOpenAccount)
+                    if (onSearch != null) {
+                        IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
+                    }
                 },
                 scrollBehavior = scrollBehavior,
             )
@@ -184,9 +198,9 @@ fun FeedScreen(
                     },
                 ) { current ->
                     when (current) {
-                        FeedLayout.List -> PostListLayout(posts, contentPadding, actions, listState)
-                        FeedLayout.Card -> PostCardLayout(posts, contentPadding, actions, cardState)
-                        FeedLayout.Gallery -> PostGalleryLayout(posts, contentPadding, actions, gridState)
+                        FeedLayout.List -> PostListLayout(posts, contentPadding, actions, listState, header)
+                        FeedLayout.Card -> PostCardLayout(posts, contentPadding, actions, cardState, header)
+                        FeedLayout.Gallery -> PostGalleryLayout(posts, contentPadding, actions, gridState, header)
                     }
                 }
             }
@@ -202,55 +216,6 @@ fun FeedScreen(
             onApply = { s, t ->
                 showSort = false
                 onSortChange(s, t)
-            },
-        )
-    }
-}
-
-/** Title that opens Home / Popular / All / "Go to subreddit". */
-@Composable
-private fun FeedPicker(feed: FeedTarget, onSelect: (FeedTarget) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    var askSubreddit by rememberSaveable { mutableStateOf(false) }
-    Box {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable { open = true },
-        ) {
-            Text(feed.title)
-            Icon(Icons.Rounded.ArrowDropDown, contentDescription = "Choose feed")
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            listOf(
-                Triple(FeedTarget.Home, Icons.Rounded.Home, "Home"),
-                Triple(FeedTarget.Popular, Icons.AutoMirrored.Rounded.TrendingUp, "Popular"),
-                Triple(FeedTarget.All, Icons.Rounded.Public, "All"),
-            ).forEach { (target, icon, label) ->
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    leadingIcon = { Icon(icon, contentDescription = null) },
-                    onClick = {
-                        open = false
-                        onSelect(target)
-                    },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text("Go to subreddit…") },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                onClick = {
-                    open = false
-                    askSubreddit = true
-                },
-            )
-        }
-    }
-    if (askSubreddit) {
-        GoToSubredditDialog(
-            onDismiss = { askSubreddit = false },
-            onGo = { name ->
-                askSubreddit = false
-                onSelect(FeedTarget.Subreddit(name))
             },
         )
     }
@@ -278,26 +243,6 @@ fun GoToSubredditDialog(onDismiss: () -> Unit, onGo: (String) -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
-}
-
-@Composable
-private fun AccountButton(accountName: String?, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        if (accountName == null) {
-            Icon(Icons.Rounded.AccountCircle, contentDescription = "Account")
-        } else {
-            Surface(
-                shape = MaterialShapes.Cookie9Sided.toShape(),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(32.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(accountName.take(1).uppercase(), style = MaterialTheme.typography.labelLargeEmphasized)
-                }
-            }
-        }
-    }
 }
 
 @Composable

@@ -73,6 +73,7 @@ data class PostActions(
     val onSave: ((Post, Boolean) -> Unit)? = null,
     /** Long-press / overflow: the post's action sheet. */
     val onMenu: ((Post) -> Unit)? = null,
+    val onOpenUser: ((String) -> Unit)? = null,
 ) {
     fun mediaClick(post: Post): (() -> Unit)? =
         onOpenMedia?.takeIf { post.mediaItems.isNotEmpty() }?.let { open -> { open(post) } }
@@ -85,6 +86,7 @@ fun PostMetaLine(
     modifier: Modifier = Modifier,
     showAuthor: Boolean = true,
     onOpenSubreddit: ((String) -> Unit)? = null,
+    onOpenUser: ((String) -> Unit)? = null,
 ) {
     Row(
         modifier = modifier,
@@ -106,16 +108,25 @@ fun PostMetaLine(
                 Modifier
             },
         )
+        val canOpenUser = onOpenUser != null && showAuthor && post.author.isNotBlank() && post.author != "[deleted]"
         Text(
             text = buildString {
-                if (showAuthor) append("by u/").append(post.author).append(" · ")
+                if (showAuthor && post.author.isNotBlank()) append("by u/").append(post.author).append(" · ")
                 append(post.ageLabel)
             },
             style = style,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .then(
+                    if (canOpenUser) {
+                        Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Open u/${post.author}") { onOpenUser?.invoke(post.author) }
+                    } else {
+                        Modifier
+                    },
+                ),
         )
         if (post.isStickied) {
             Icon(

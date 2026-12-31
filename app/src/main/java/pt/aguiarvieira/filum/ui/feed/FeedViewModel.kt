@@ -51,7 +51,7 @@ class FeedViewModel(
                 ),
                 pagingSourceFactory = {
                     FeedPagingSource { after, limit ->
-                        repository.feedPage(feed.subreddit, selection.sort, selection.time, after, limit)
+                        repository.feedPage(feed.basePath, selection.sort, selection.time, after, limit)
                     }
                 },
             ).flow

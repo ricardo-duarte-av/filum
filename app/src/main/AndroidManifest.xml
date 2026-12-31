@@ -52,6 +52,8 @@
                 <data android:pathPrefix="/comments/" />
                 <data android:pathPrefix="/gallery/" />
                 <data android:pathPrefix="/video/" />
+                <data android:pathPrefix="/u/" />
+                <data android:pathPrefix="/user/" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

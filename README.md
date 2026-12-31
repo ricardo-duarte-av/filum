@@ -33,7 +33,7 @@ A Reddit client for Android, written in Kotlin with Jetpack Compose and designed
 | **M3** | Post & comments | Threaded, collapsible comments, Reddit markdown rendering, "load more" / "continue this thread", comment sorts, OP/mod/admin highlights |
 | **M4** | Media | Zoomable image viewer with shared element entry, Reddit galleries, v.redd.it (DASH/HLS) + GIFs via Media3, imgur/redgifs/streamable resolution, download & share |
 | **M5** | Interactions | Vote, save, hide, report; reply/edit/delete with a markdown composer; submit text/link posts with flair; open reddit.com / redd.it / v.redd.it / redgifs links from other apps |
-| **M6** | Navigation & discovery | Subscriptions drawer / rail, search (posts, subreddits, users), user profiles, inbox & messages, multireddits, image post upload |
+| **M6** | Navigation & discovery | Navigation drawer (feeds, inbox with unread badge, profile, saved, filterable subscriptions, custom feeds), subreddit header with Join/Leave, search (posts, communities, people), user profiles (posts, comments, saved, upvoted, hidden), inbox & private messages, multireddits, image posts, open reddit.com/u/ links |
 | **M7** | Polish & release | Settings, multiple accounts, adaptive list-detail layouts (tablets/foldables), Room offline cache, accessibility pass, baseline profiles, release notes |
 
 ## Reddit API setup

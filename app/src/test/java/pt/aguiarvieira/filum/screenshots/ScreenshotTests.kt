@@ -38,6 +38,17 @@ import pt.aguiarvieira.filum.navigation.ComposeMode
 import androidx.compose.foundation.text.input.TextFieldState
 import pt.aguiarvieira.filum.ui.setup.ClientSetupScreen
 import pt.aguiarvieira.filum.ui.theme.FilumTheme
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.rememberDrawerState
+import pt.aguiarvieira.filum.model.Community
+import pt.aguiarvieira.filum.model.CustomFeed
+import pt.aguiarvieira.filum.model.UserComment
+import pt.aguiarvieira.filum.model.UserProfile
+import pt.aguiarvieira.filum.model.Vote
+import pt.aguiarvieira.filum.ui.drawer.AppDrawer
+import pt.aguiarvieira.filum.ui.drawer.DrawerActions
+import pt.aguiarvieira.filum.ui.feed.SubredditHeader
+import pt.aguiarvieira.filum.ui.user.UserCommentRow
 
 /**
  * Store-style screenshots rendered on the JVM (Robolectric native graphics) from fixed sample data.
@@ -66,7 +77,52 @@ class ScreenshotTests {
         sort = FeedSort.Top,
         time = TimeRange.Week,
         pushed = true,
+        header = {
+            SubredditHeader(
+                community = Community(
+                    name = "EarthPorn",
+                    description = "Images of natural landscapes. No people, animals or man-made objects.",
+                    subscribers = 24_100_000,
+                    activeUsers = 3_400,
+                ),
+                onToggleSubscribe = {},
+            )
+        },
     )
+
+    @Test fun drawer_light() = snap("drawer_light", dark = false) {
+        AppDrawer(
+            drawerState = rememberDrawerState(DrawerValue.Open),
+            current = FeedTarget.Home,
+            username = "filum",
+            profile = UserProfile(name = "filum", totalKarma = 12_480, accountAge = "4y"),
+            unreadCount = 3,
+            subscriptions = listOf("Android", "EarthPorn", "dashcam", "kotlin", "MaterialDesign", "photography").map { Community(name = it, isSubscribed = true) },
+            customFeeds = listOf(CustomFeed(name = "tech", displayName = "Tech", path = "/user/filum/m/tech/", subreddits = listOf("Android", "kotlin"))),
+            actions = DrawerActions({}, {}, {}, {}, {}, {}, {}),
+        )
+    }
+
+    @Test fun profile_comment_dark() = snap("profile_comment_dark", dark = true) {
+        androidx.compose.material3.Surface {
+            UserCommentRow(
+                comment = UserComment(
+                    id = "c1",
+                    fullname = "t1_c1",
+                    postId = "s1",
+                    postTitle = "Golden hour over the Dolomites, shot on a phone",
+                    subreddit = "EarthPorn",
+                    author = "filum",
+                    body = "That light on the *ridge* is unreal. Which phone was this?",
+                    score = 214,
+                    vote = Vote.None,
+                    ageLabel = "5h",
+                ),
+                onClick = {},
+                onOpenSubreddit = {},
+            )
+        }
+    }
 
     @Test fun media_viewer_dark() = snap("media_viewer_dark", dark = true) {
         MediaViewerScreen(
@@ -149,6 +205,7 @@ class ScreenshotTests {
         sort: FeedSort = FeedSort.Best,
         time: TimeRange? = null,
         pushed: Boolean = false,
+        header: (@Composable () -> Unit)? = null,
     ) = snap(name, dark) {
         val posts = flowOf(
             PagingData.from(
@@ -175,10 +232,11 @@ class ScreenshotTests {
                 onMenu = {},
             ),
             onSubmit = if (pushed) ({}) else null,
-            accountName = if (pushed) null else "filum",
-            onOpenAccount = if (pushed) null else ({}),
-            onSelectFeed = if (pushed) null else ({}),
+            onOpenDrawer = if (pushed) null else ({}),
+            unreadCount = if (pushed) 0 else 3,
+            onSearch = {},
             onBack = if (pushed) ({}) else null,
+            header = header,
         )
     }
 

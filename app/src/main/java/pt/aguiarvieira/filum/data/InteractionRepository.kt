@@ -49,6 +49,7 @@ class InteractionRepository(
     private val json: Json,
     private val messenger: Messenger,
     private val scope: CoroutineScope,
+    private val uploader: pt.aguiarvieira.filum.data.media.MediaUploader,
     private val nowEpochSec: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
     private val writes = Mutex()
@@ -127,8 +128,10 @@ class InteractionRepository(
     suspend fun setCommentSaved(fullname: String, saved: Boolean) =
         write("save comments") { api.setSaved(fullname, saved) }
 
-    suspend fun reply(postId: String, parentFullname: String, markdown: String): CommentNode.Item {
+    /** Replies to a post, comment or private message (t4: nothing to add to a thread). */
+    suspend fun reply(postId: String, parentFullname: String, markdown: String): CommentNode.Item? {
         val thing = write("comment") { api.comment(parentFullname, markdown) }
+        if (parentFullname.startsWith("t4_") || thing.kind != Kinds.COMMENT) return null
         val comment = listOf(thing).toCommentNodes(json, nowEpochSec()).firstOrNull() as? CommentNode.Item
             ?: error("Reddit returned an unexpected reply")
         _events.emit(ContentEvent.CommentAdded(postId, parentFullname, comment))
@@ -163,6 +166,30 @@ class InteractionRepository(
         write("delete") { api.delete(post.fullname) }
         _hidden.update { it + post.fullname }
         _events.emit(ContentEvent.PostDeleted(post.id))
+    }
+
+    suspend fun sendMessage(to: String, subject: String, markdown: String) =
+        write("send messages") { api.compose(to.removePrefix("u/").removePrefix("/u/"), subject, markdown) }
+
+    /**
+     * Image post: lease, upload, submit. Reddit announces the new post's id only over a websocket,
+     * so this returns nothing; the post shows up on the user's profile.
+     */
+    suspend fun submitImage(
+        subreddit: String,
+        title: String,
+        image: ByteArray,
+        fileName: String,
+        mimeType: String,
+        flairId: String?,
+        flairText: String?,
+        nsfw: Boolean,
+        spoiler: Boolean,
+        sendReplies: Boolean,
+    ) = write("post") {
+        val lease = api.mediaAssetLease(fileName, mimeType)
+        val url = uploader.upload(lease, image, fileName, mimeType)
+        api.submitImage(subreddit, title, url, flairId, flairText, nsfw, spoiler, sendReplies)
     }
 
     suspend fun report(fullname: String, subreddit: String, reason: ReportReason) =

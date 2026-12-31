@@ -35,6 +35,10 @@ data class SubmitUiState(
     val needsLogin: Boolean = false,
     /** Set once Reddit accepted the post. */
     val createdPostId: String? = null,
+    /** Picked image (content:// URI) for image posts. */
+    val imageUri: String? = null,
+    /** Image posts don't return an id: the post appears on the profile. */
+    val postedImage: Boolean = false,
 )
 
 @OptIn(FlowPreview::class)
@@ -43,6 +47,7 @@ class SubmitViewModel(
     private val api: RedditApi,
     private val interactions: InteractionRepository,
     private val drafts: DraftStore,
+    private val resolver: android.content.ContentResolver? = null,
 ) : ViewModel() {
 
     val subreddit = TextFieldState(initialSubreddit ?: drafts[DRAFT_SUB].orEmpty())
@@ -74,6 +79,7 @@ class SubmitViewModel(
     }
 
     fun setKind(kind: SubmitKind) = _state.update { it.copy(kind = kind) }
+    fun setImage(uri: String?) = _state.update { it.copy(imageUri = uri, error = null) }
     fun setFlair(flair: FlairDto?) = _state.update { it.copy(flair = flair) }
     fun setNsfw(on: Boolean) = _state.update { it.copy(nsfw = on) }
     fun setSpoiler(on: Boolean) = _state.update { it.copy(spoiler = on) }
@@ -88,6 +94,7 @@ class SubmitViewModel(
             title.text.length > TITLE_MAX -> "Titles are at most $TITLE_MAX characters"
             s.kind == SubmitKind.Link && !url.text.toString().trim().let { it.startsWith("http://") || it.startsWith("https://") } ->
                 "Add a link starting with https://"
+            s.kind == SubmitKind.Image && s.imageUri == null -> "Pick an image"
             else -> null
         }
     }
@@ -101,6 +108,10 @@ class SubmitViewModel(
         val s = _state.value
         val name = FeedTarget.parseSubredditInput(subreddit.text.toString()) ?: return
         _state.update { it.copy(sending = true, error = null, needsLogin = false) }
+        if (s.kind == SubmitKind.Image) {
+            sendImage(name, s)
+            return
+        }
         viewModelScope.launch {
             runCatching {
                 interactions.submit(
@@ -126,8 +137,44 @@ class SubmitViewModel(
         }
     }
 
+    private fun sendImage(subreddit: String, s: SubmitUiState) {
+        val uri = android.net.Uri.parse(s.imageUri ?: return)
+        val contentResolver = resolver ?: return
+        viewModelScope.launch {
+            runCatching {
+                val (bytes, mime) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val mime = contentResolver.getType(uri) ?: "image/jpeg"
+                    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Couldn't read the image")
+                    bytes to mime
+                }
+                require(bytes.size <= MAX_IMAGE_BYTES) { "Images must be under 20 MB" }
+                val extension = mime.substringAfter('/').replace("jpeg", "jpg").take(4)
+                interactions.submitImage(
+                    subreddit = subreddit,
+                    title = title.text.toString().trim(),
+                    image = bytes,
+                    fileName = "filum.$extension",
+                    mimeType = mime,
+                    flairId = s.flair?.id,
+                    flairText = s.flair?.takeIf { it.textEditable }?.text,
+                    nsfw = s.nsfw,
+                    spoiler = s.spoiler,
+                    sendReplies = s.sendReplies,
+                )
+            }.onSuccess {
+                listOf(DRAFT_SUB, DRAFT_TITLE, DRAFT_BODY, DRAFT_URL).forEach(drafts::clear)
+                _state.update { it.copy(sending = false, postedImage = true) }
+            }.onFailure { e ->
+                _state.update {
+                    it.copy(sending = false, error = e.message ?: "Couldn't post", needsLogin = e is LoginRequiredException)
+                }
+            }
+        }
+    }
+
     companion object {
         const val TITLE_MAX = 300
+        private const val MAX_IMAGE_BYTES = 20 * 1024 * 1024
         private const val DRAFT_SUB = "submit:subreddit"
         private const val DRAFT_TITLE = "submit:title"
         private const val DRAFT_BODY = "submit:body"

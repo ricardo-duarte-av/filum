@@ -31,13 +31,20 @@ class PostRepository(
     }
 
     suspend fun feedPage(
-        subreddit: String?,
+        basePath: String?,
         sort: FeedSort = FeedSort.Best,
         time: TimeRange? = null,
         after: String? = null,
         limit: Int = 25,
     ): FeedPage {
-        val page = api.feed(subreddit, sort, time, after, limit).toFeedPage(json, nowEpochSec())
+        val page = api.feed(basePath, sort, time, after, limit).toFeedPage(json, nowEpochSec())
+        page.posts.forEach { cache[it.id] = it }
+        return page
+    }
+
+    /** A page of an arbitrary listing of links (search results, a user's posts). */
+    fun toPosts(listing: pt.aguiarvieira.filum.data.reddit.dto.Listing): FeedPage {
+        val page = listing.toFeedPage(json, nowEpochSec())
         page.posts.forEach { cache[it.id] = it }
         return page
     }

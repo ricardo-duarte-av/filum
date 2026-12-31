@@ -1,6 +1,9 @@
 package pt.aguiarvieira.filum.ui.feed
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -24,9 +27,10 @@ fun FeedRoute(
     onOpenPost: (Post) -> Unit,
     onOpenMedia: (Post) -> Unit,
     onOpenSubreddit: (String) -> Unit,
-    onOpenAccount: (() -> Unit)?,
-    onSelectFeed: ((FeedTarget) -> Unit)?,
+    onOpenDrawer: (() -> Unit)?,
+    onSearch: () -> Unit,
     onBack: (() -> Unit)?,
+    onOpenUser: (String) -> Unit = {},
     onEditPost: (Post) -> Unit = {},
     onSubmit: (() -> Unit)? = null,
 ) {
@@ -42,6 +46,15 @@ fun FeedRoute(
     val layout by vm.layout.collectAsStateWithLifecycle()
     val filters by vm.filters.collectAsStateWithLifecycle()
     val revealed = remember { mutableStateSetOf<String>() }
+    val unread by container.users.unreadCount.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    // Subreddit feeds get a header with Join / Joined; the cached copy shows at once.
+    val subredditName = (feed as? FeedTarget.Subreddit)?.name?.takeIf { '+' !in it }
+    var community by remember(subredditName) { mutableStateOf(subredditName?.let { container.communities.cachedAbout(it) }) }
+    LaunchedEffect(subredditName) {
+        if (subredditName != null) runCatching { container.communities.about(subredditName) }.onSuccess { community = it }
+    }
 
     val currentLayout = layout ?: return
     FeedScreen(
@@ -65,12 +78,35 @@ fun FeedRoute(
             onVote = interactions::votePost,
             onSave = interactions::setPostSaved,
             onMenu = { post -> menuPostId = post.id },
+            onOpenUser = onOpenUser,
         ),
         onSubmit = onSubmit,
-        accountName = accountName,
-        onOpenAccount = onOpenAccount,
-        onSelectFeed = onSelectFeed,
+        onOpenDrawer = onOpenDrawer,
+        unreadCount = unread,
+        onSearch = onSearch,
         onBack = onBack,
+        header = community?.let { current ->
+            {
+                SubredditHeader(
+                    community = current,
+                    onToggleSubscribe = if (accountName != null) {
+                        { join ->
+                            community = current.copy(isSubscribed = join)
+                            scope.launch {
+                                runCatching { container.communities.setSubscribed(current, join) }
+                                    .onSuccess { container.messenger.show(if (join) "Joined r/${current.name}" else "Left r/${current.name}") }
+                                    .onFailure {
+                                        community = current
+                                        container.messenger.error(it)
+                                    }
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
+        },
     )
 
     val menuPost = menuPostId?.let { container.posts.cached(it) }?.let { it.applying(overrides[it.fullname]) }

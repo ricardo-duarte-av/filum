@@ -7,7 +7,16 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import pt.aguiarvieira.filum.ui.drawer.AppDrawer
+import pt.aguiarvieira.filum.ui.drawer.DrawerActions
+import pt.aguiarvieira.filum.ui.inbox.InboxRoute
+import pt.aguiarvieira.filum.ui.inbox.NewMessageRoute
+import pt.aguiarvieira.filum.ui.search.SearchRoute
+import pt.aguiarvieira.filum.ui.user.UserRoute
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -75,6 +84,7 @@ fun FilumNavHost(accountName: String?) {
         }
     }
     val openSubreddit: (String) -> Unit = { name -> navigate(FeedKey(name)) }
+    val openUser: (String) -> Unit = { name -> navigate(UserKey(name)) }
     val replaceRoot: (NavKey) -> Unit = { key ->
         backStack.removeAll { it == key }
         if (backStack.isEmpty()) backStack.add(key) else backStack[0] = key
@@ -82,6 +92,7 @@ fun FilumNavHost(accountName: String?) {
 
     val container = LocalAppContainer.current
     val scope = rememberCoroutineScope()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
     var resolving by remember { mutableStateOf(false) }
 
     lateinit var linkHandler: (RedditLink) -> Unit
@@ -89,7 +100,7 @@ fun FilumNavHost(accountName: String?) {
         when (link) {
             is RedditLink.Subreddit -> openSubreddit(link.name)
             is RedditLink.Post -> navigate(PostKey(link.postId, link.commentId))
-            is RedditLink.User -> openInCustomTab(context, "https://www.reddit.com/user/${link.name}")
+            is RedditLink.User -> navigate(UserKey(link.name))
             is RedditLink.External -> openInCustomTab(context, link.url)
             is RedditLink.Image, is RedditLink.Redgifs -> linkMediaPost(link)?.let { post ->
                 container.posts.remember(post)
@@ -148,6 +159,61 @@ fun FilumNavHost(accountName: String?) {
         }
     }
 
+    // The drawer belongs to the root feed: swiping it open elsewhere would fight back gestures.
+    val rootKey = backStack.firstOrNull() as? FeedKey
+    val atRoot = backStack.size == 1 && rootKey != null
+    val currentFeed = rootKey?.let { FeedTarget.of(it.subreddit, it.multiPath, it.multiName) } ?: FeedTarget.Home
+    val subscriptions by container.communities.subscriptions.collectAsStateWithLifecycle()
+    val customFeeds by container.communities.customFeeds.collectAsStateWithLifecycle()
+    val me by container.users.me.collectAsStateWithLifecycle()
+    val unread by container.users.unreadCount.collectAsStateWithLifecycle()
+    LaunchedEffect(accountName) {
+        launch { runCatching { container.communities.refresh(accountName != null) } }
+        launch { runCatching { container.users.refreshMe(accountName != null) } }
+    }
+    // Refresh the unread count whenever the drawer opens.
+    LaunchedEffect(drawerState.targetValue) {
+        if (drawerState.targetValue == DrawerValue.Open && accountName != null) runCatching { container.users.refreshMe(true) }
+    }
+    val closeThen: (() -> Unit) -> Unit = { action ->
+        scope.launch { drawerState.close() }
+        action()
+    }
+    val drawerActions = DrawerActions(
+        onSelectFeed = { target ->
+            closeThen {
+                when (target) {
+                    // Communities push on top of the root; Home / Popular / All / custom feeds become the root.
+                    is FeedTarget.Subreddit -> openSubreddit(target.name)
+                    is FeedTarget.Multi -> replaceRoot(FeedKey(multiPath = target.path, multiName = target.name))
+                    else -> replaceRoot(FeedKey(target.subreddit))
+                }
+            }
+        },
+        onSearch = { closeThen { navigate(SearchKey()) } },
+        onInbox = { closeThen { navigate(InboxKey) } },
+        onProfile = { closeThen { accountName?.let(openUser) } },
+        onSaved = { closeThen { accountName?.let { navigate(UserKey(it, "Saved")) } } },
+        onAccount = { closeThen { navigate(AccountKey) } },
+        onLogin = { closeThen { launchRedditLogin(context, container.auth) } },
+    )
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = atRoot || drawerState.isOpen,
+        drawerContent = {
+            AppDrawer(
+                drawerState = drawerState,
+                current = currentFeed,
+                username = accountName,
+                profile = me,
+                unreadCount = unread,
+                subscriptions = subscriptions,
+                customFeeds = customFeeds,
+                actions = drawerActions,
+            )
+        },
+    ) {
     Box(Modifier.fillMaxSize()) {
     SharedTransitionLayout {
         CompositionLocalProvider(
@@ -176,28 +242,20 @@ fun FilumNavHost(accountName: String?) {
                 entryProvider = entryProvider {
                     entry<FeedKey> { key ->
                         val isRoot = backStack.firstOrNull() == key
+                        val target = FeedTarget.of(key.subreddit, key.multiPath, key.multiName)
                         Destination {
                             FeedRoute(
-                                feed = FeedTarget.of(key.subreddit),
+                                feed = target,
                                 accountName = accountName,
                                 onOpenPost = { post -> navigate(PostKey(post.id)) },
                                 onOpenMedia = { post -> openMedia(post, "feed") },
                                 onOpenSubreddit = openSubreddit,
-                                onOpenAccount = if (isRoot) ({ navigate(AccountKey) }) else null,
-                                onSelectFeed = if (isRoot) {
-                                    { target ->
-                                        when (target) {
-                                            // Home / Popular / All are top-level: swap the root feed.
-                                            is FeedTarget.Subreddit -> openSubreddit(target.name)
-                                            else -> replaceRoot(FeedKey(target.subreddit))
-                                        }
-                                    }
-                                } else {
-                                    null
-                                },
+                                onOpenDrawer = if (isRoot) ({ scope.launch { drawerState.open() } }) else null,
+                                onSearch = { navigate(SearchKey(subreddit = (target as? FeedTarget.Subreddit)?.name)) },
                                 onBack = if (isRoot) null else pop,
+                                onOpenUser = openUser,
                                 onEditPost = editPost,
-                                onSubmit = if (accountName != null) ({ navigate(SubmitKey(key.subreddit?.takeIf { FeedTarget.of(it) is FeedTarget.Subreddit })) }) else null,
+                                onSubmit = if (accountName != null) ({ navigate(SubmitKey((target as? FeedTarget.Subreddit)?.name?.takeIf { '+' !in it })) }) else null,
                             )
                         }
                     }
@@ -244,8 +302,64 @@ fun FilumNavHost(accountName: String?) {
                                     navigate(PostKey(postId))
                                 },
                                 onBack = pop,
+                                onPostedImage = {
+                                    backStack.remove(key)
+                                    accountName?.let { navigate(UserKey(it)) }
+                                },
                             )
                         }
+                    }
+                    entry<SearchKey> { key ->
+                        Destination {
+                            SearchRoute(
+                                initialQuery = key.query,
+                                subreddit = key.subreddit,
+                                onBack = pop,
+                                onOpenPost = { post -> navigate(PostKey(post.id)) },
+                                onOpenMedia = { post -> openMedia(post, "feed") },
+                                onOpenSubreddit = openSubreddit,
+                                onOpenUser = openUser,
+                            )
+                        }
+                    }
+                    entry<UserKey> { key ->
+                        Destination {
+                            UserRoute(
+                                name = key.name,
+                                initialTab = key.tab,
+                                onBack = pop,
+                                onOpenPost = { post -> navigate(PostKey(post.id)) },
+                                onOpenComment = { postId, commentId -> navigate(PostKey(postId, commentId)) },
+                                onOpenMedia = { post -> openMedia(post, "feed") },
+                                onOpenSubreddit = openSubreddit,
+                                onOpenUser = openUser,
+                                onMessage = if (accountName != null) ({ to -> navigate(NewMessageKey(to)) }) else null,
+                            )
+                        }
+                    }
+                    entry<InboxKey> {
+                        Destination {
+                            InboxRoute(
+                                onBack = pop,
+                                onOpenComment = { postId, commentId -> navigate(PostKey(postId, commentId)) },
+                                onOpenUser = openUser,
+                                onReply = { message ->
+                                    navigate(
+                                        ComposeKey(
+                                            mode = ComposeMode.Reply,
+                                            postId = message.postId.orEmpty(),
+                                            targetFullname = message.fullname,
+                                            contextAuthor = message.author,
+                                            contextText = message.body,
+                                        ),
+                                    )
+                                },
+                                onNewMessage = { navigate(NewMessageKey()) },
+                            )
+                        }
+                    }
+                    entry<NewMessageKey> { key ->
+                        Destination { NewMessageRoute(to = key.to, subject = key.subject, onDone = pop, onBack = pop) }
                     }
                 },
             )
@@ -261,6 +375,7 @@ fun FilumNavHost(accountName: String?) {
     )
     if (resolving) {
         LoadingIndicator(Modifier.align(Alignment.Center).size(64.dp))
+    }
     }
     }
 }

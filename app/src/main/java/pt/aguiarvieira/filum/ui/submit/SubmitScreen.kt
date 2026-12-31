@@ -24,6 +24,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material3.Button
@@ -72,15 +82,30 @@ import pt.aguiarvieira.filum.ui.compose.WritePreviewSwitch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SubmitRoute(subreddit: String?, onPosted: (postId: String) -> Unit, onBack: () -> Unit) {
+fun SubmitRoute(
+    subreddit: String?,
+    onPosted: (postId: String) -> Unit,
+    onBack: () -> Unit,
+    /** Image posts: Reddit doesn't say the new id, so show the profile where it appears. */
+    onPostedImage: () -> Unit = onBack,
+) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val vm = viewModel(key = "submit:${subreddit.orEmpty()}") {
-        SubmitViewModel(subreddit, container.api, container.interactions, container.drafts)
+        SubmitViewModel(subreddit, container.api, container.interactions, container.drafts, context.applicationContext.contentResolver)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.createdPostId) { state.createdPostId?.let(onPosted) }
+    LaunchedEffect(state.postedImage) {
+        if (state.postedImage) {
+            container.messenger.show("Posted. Reddit is processing the image")
+            onPostedImage()
+        }
+    }
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.setImage(uri.toString())
+    }
     var preview by rememberSaveable { mutableStateOf(false) }
     val busy = state.sending
     val motion = MaterialTheme.motionScheme
@@ -152,6 +177,12 @@ fun SubmitRoute(subreddit: String?, onPosted: (postId: String) -> Unit, onBack: 
                         }
                         MarkdownEditor(vm.body, preview = preview, label = "Text (optional)", enabled = !busy)
                     }
+                    SubmitKind.Image -> ImagePickerCard(
+                        imageUri = state.imageUri,
+                        enabled = !busy,
+                        onPick = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        onRemove = { vm.setImage(null) },
+                    )
                     SubmitKind.Link -> OutlinedTextField(
                         state = vm.url,
                         label = { Text("Link") },
@@ -215,6 +246,15 @@ private fun KindSwitch(kind: SubmitKind, onKindChange: (SubmitKind) -> Unit) {
             Text("  Text")
         }
         ToggleButton(
+            checked = kind == SubmitKind.Image,
+            onCheckedChange = { onKindChange(SubmitKind.Image) },
+            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+            modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+        ) {
+            Icon(Icons.Rounded.Image, contentDescription = null)
+            Text("  Image")
+        }
+        ToggleButton(
             checked = kind == SubmitKind.Link,
             onCheckedChange = { onKindChange(SubmitKind.Link) },
             shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
@@ -222,6 +262,41 @@ private fun KindSwitch(kind: SubmitKind, onKindChange: (SubmitKind) -> Unit) {
         ) {
             Icon(Icons.Rounded.Link, contentDescription = null)
             Text("  Link")
+        }
+    }
+}
+
+@Composable
+private fun ImagePickerCard(imageUri: String?, enabled: Boolean, onPick: () -> Unit, onRemove: () -> Unit) {
+    Surface(
+        onClick = onPick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
+    ) {
+        if (imageUri == null) {
+            Column(
+                Modifier.padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Rounded.AddPhotoAlternate, contentDescription = null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                Text("Choose an image", style = MaterialTheme.typography.titleMedium)
+                Text("JPEG, PNG or GIF, up to 20 MB", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            Box {
+                AsyncImage(
+                    model = imageUri,
+                    contentDescription = "Selected image",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                )
+                FilledTonalIconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Remove image")
+                }
+            }
         }
     }
 }

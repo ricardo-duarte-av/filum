@@ -46,48 +46,56 @@ fun PostListLayout(
     contentPadding: PaddingValues,
     actions: PostActions,
     state: LazyListState = rememberLazyListState(),
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(state = state, contentPadding = contentPadding) {
+        header?.let { item(key = "header", contentType = "header") { it() } }
         items(count = posts.itemCount, key = posts.itemKey { it.id }, contentType = { "post" }) { index ->
             val post = posts[index]?.let(actions.current) ?: return@items
-            val shape = MaterialTheme.shapes.medium
-            Surface(
-                shape = shape,
-                modifier = Modifier
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                    .containerTransform(SharedKeys.postContainer(post.id), shape)
-                    .clip(shape)
-                    .postClicks(post, actions),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        PostMetaLine(post, onOpenSubreddit = actions.onOpenSubreddit)
-                        Text(
-                            post.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        FeedPostActions(post, actions)
-                    }
-                    post.media?.let {
-                        Thumbnail(
-                            it,
-                            obscured = actions.obscureLabel(post) != null,
-                            onClick = actions.mediaClick(post),
-                            sharedKey = SharedKeys.postMedia(post.id, "feed"),
-                        )
-                    }
-                }
-            }
-            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            PostListRow(post, actions)
         }
         item(key = "footer", contentType = "footer") { PagingFooter(posts) }
     }
+}
+
+/** One compact row of the List layout (also used by search results and profiles). */
+@Composable
+fun PostListRow(post: Post, actions: PostActions) {
+    val shape = MaterialTheme.shapes.medium
+    Surface(
+        shape = shape,
+        modifier = Modifier
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .containerTransform(SharedKeys.postContainer(post.id), shape)
+            .clip(shape)
+            .postClicks(post, actions),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                PostMetaLine(post, onOpenSubreddit = actions.onOpenSubreddit, onOpenUser = actions.onOpenUser)
+                Text(
+                    post.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                FeedPostActions(post, actions)
+            }
+            post.media?.let {
+                Thumbnail(
+                    it,
+                    obscured = actions.obscureLabel(post) != null,
+                    onClick = actions.mediaClick(post),
+                    sharedKey = SharedKeys.postMedia(post.id, "feed"),
+                )
+            }
+        }
+    }
+    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 /** Full-width elevated cards with large media. */
@@ -97,12 +105,14 @@ fun PostCardLayout(
     contentPadding: PaddingValues,
     actions: PostActions,
     state: LazyListState = rememberLazyListState(),
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(
         state = state,
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        header?.let { item(key = "header", contentType = "header") { it() } }
         items(count = posts.itemCount, key = posts.itemKey { it.id }, contentType = { "post" }) { index ->
             val post = posts[index]?.let(actions.current) ?: return@items
             val shape = MaterialTheme.shapes.large
@@ -116,7 +126,7 @@ fun PostCardLayout(
                     .postClicks(post, actions),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PostMetaLine(post, onOpenSubreddit = actions.onOpenSubreddit)
+                    PostMetaLine(post, onOpenSubreddit = actions.onOpenSubreddit, onOpenUser = actions.onOpenUser)
                     Text(post.title, style = MaterialTheme.typography.titleLargeEmphasized)
                     post.body?.takeIf { !post.isSpoiler || actions.obscureLabel(post) == null }?.let {
                         Text(
@@ -155,6 +165,7 @@ fun PostGalleryLayout(
     contentPadding: PaddingValues,
     actions: PostActions,
     state: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyVerticalStaggeredGrid(
         state = state,
@@ -164,6 +175,7 @@ fun PostGalleryLayout(
         verticalItemSpacing = 8.dp,
         modifier = Modifier.padding(horizontal = 8.dp),
     ) {
+        header?.let { item(key = "header", span = StaggeredGridItemSpan.FullLine, contentType = "header") { it() } }
         items(count = posts.itemCount, key = posts.itemKey { it.id }, contentType = { "post" }) { index ->
             val post = posts[index]?.let(actions.current) ?: return@items
             val shape = MaterialTheme.shapes.large
@@ -220,7 +232,7 @@ private fun Modifier.postClicks(post: Post, actions: PostActions): Modifier {
 
 /** Append-state footer: expressive loading indicator, retry, or end of feed. */
 @Composable
-fun PagingFooter(posts: LazyPagingItems<Post>) {
+fun PagingFooter(posts: LazyPagingItems<*>) {
     val append = posts.loadState.append
     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
         when {

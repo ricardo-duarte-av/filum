@@ -5,7 +5,12 @@ import kotlinx.serialization.Serializable
 
 /** A feed: front page (null subreddit), r/popular, r/all or any subreddit. */
 @Serializable
-data class FeedKey(val subreddit: String? = null) : NavKey
+data class FeedKey(
+    val subreddit: String? = null,
+    /** Custom feed (multireddit) path; takes precedence over [subreddit]. */
+    val multiPath: String? = null,
+    val multiName: String? = null,
+) : NavKey
 
 /** A post; [focusCommentId] shows a single thread ("continue this thread" / permalinks). */
 @Serializable
@@ -42,3 +47,18 @@ data class ComposeKey(
 /** New post, optionally into [subreddit]. */
 @Serializable
 data class SubmitKey(val subreddit: String? = null) : NavKey
+
+/** Search posts (optionally only in [subreddit]), communities and users. */
+@Serializable
+data class SearchKey(val query: String = "", val subreddit: String? = null) : NavKey
+
+/** A user's profile; [tab] picks the initial tab. */
+@Serializable
+data class UserKey(val name: String, val tab: String? = null) : NavKey
+
+@Serializable
+data object InboxKey : NavKey
+
+/** New private message, optionally pre-addressed. */
+@Serializable
+data class NewMessageKey(val to: String? = null, val subject: String? = null) : NavKey

@@ -152,6 +152,11 @@ data class CommentDto(
     @SerialName("media_metadata") val mediaMetadata: Map<String, MediaMetadataDto>? = null,
     /** `false` or the edit time in epoch seconds. */
     val edited: JsonElement? = null,
+    // Set in listings outside a thread (profiles, saved): which post the comment is on.
+    @SerialName("link_id") val linkId: String? = null,
+    @SerialName("link_title") val linkTitle: String? = null,
+    val subreddit: String? = null,
+    val permalink: String? = null,
 )
 
 /** "more": collapsed children, loaded via /api/morechildren (or a "continue thread" when count == 0). */
@@ -176,6 +181,20 @@ data class AccountDto(
     @SerialName("comment_karma") val commentKarma: Int = 0,
     @SerialName("created_utc") val createdUtc: Double = 0.0,
     @SerialName("over_18") val over18: Boolean = false,
+    @SerialName("snoovatar_img") val snoovatarImg: String? = null,
+    @SerialName("inbox_count") val inboxCount: Int = 0,
+    @SerialName("has_mail") val hasMail: Boolean? = null,
+    @SerialName("is_suspended") val isSuspended: Boolean = false,
+    val subreddit: UserSubredditDto? = null,
+)
+
+/** The profile "subreddit" embedded in a t2: bio, banner. */
+@Serializable
+data class UserSubredditDto(
+    val title: String = "",
+    @SerialName("public_description") val publicDescription: String = "",
+    @SerialName("banner_img") val bannerImg: String? = null,
+    @SerialName("icon_img") val iconImg: String? = null,
 )
 
 /** t5: a subreddit. */
@@ -193,6 +212,11 @@ data class SubredditDto(
     @SerialName("key_color") val keyColor: String? = null,
     @SerialName("over18") val over18: Boolean = false,
     @SerialName("user_is_subscriber") val userIsSubscriber: Boolean? = null,
+    @SerialName("banner_background_image") val bannerBackgroundImage: String? = null,
+    @SerialName("banner_img") val bannerImg: String? = null,
+    @SerialName("accounts_active") val activeUsers: Int? = null,
+    @SerialName("created_utc") val createdUtc: Double = 0.0,
+    @SerialName("subreddit_type") val subredditType: String? = null,
 )
 
 @Serializable
@@ -218,3 +242,52 @@ data class MoreChildrenJson(
 
 @Serializable
 data class MoreChildrenData(val things: List<Thing> = emptyList())
+
+/** `api/multi/mine` entry data (kind "LabeledMulti"). */
+@Serializable
+data class MultiDto(
+    val name: String,
+    @SerialName("display_name") val displayName: String = "",
+    val path: String,
+    @SerialName("icon_url") val iconUrl: String? = null,
+    val subreddits: List<MultiSubredditDto> = emptyList(),
+    @SerialName("over_18") val over18: Boolean = false,
+)
+
+@Serializable
+data class MultiSubredditDto(val name: String)
+
+/** Inbox item: a private message (t4) or a comment reply / mention (t1 with `was_comment`). */
+@Serializable
+data class MessageDto(
+    val id: String,
+    val name: String,
+    val author: String? = null,
+    val dest: String? = null,
+    val subject: String = "",
+    val body: String = "",
+    @SerialName("created_utc") val createdUtc: Double = 0.0,
+    val new: Boolean = false,
+    @SerialName("was_comment") val wasComment: Boolean = false,
+    val context: String? = null,
+    @SerialName("link_title") val linkTitle: String? = null,
+    val subreddit: String? = null,
+    val type: String? = null,
+    val distinguished: String? = null,
+)
+
+/** `api/media/asset.json`: where and how to upload an image for a post. */
+@Serializable
+data class MediaLeaseDto(val args: MediaLeaseArgs, val asset: MediaAssetDto? = null)
+
+@Serializable
+data class MediaLeaseArgs(val action: String, val fields: List<MediaLeaseField> = emptyList())
+
+@Serializable
+data class MediaLeaseField(val name: String, val value: String)
+
+@Serializable
+data class MediaAssetDto(
+    @SerialName("asset_id") val assetId: String? = null,
+    @SerialName("websocket_url") val websocketUrl: String? = null,
+)
