@@ -111,6 +111,7 @@ fun LinkDto.toPost(nowEpochSec: Long): Post = Post(
     isSaved = saved,
     suggestedCommentSort = suggestedSort?.takeIf { it.isNotBlank() },
     bodyMedia = if (selftext.isNotBlank()) mediaMetadata.toInlineMedia() else emptyMap(),
+    mediaItems = toMediaItems(),
 )
 
 /** Valid `media_metadata` entries, as embeddable media (animated ones prefer the GIF rendition). */

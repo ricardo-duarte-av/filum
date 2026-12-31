@@ -1,5 +1,6 @@
 package pt.aguiarvieira.filum.sample
 
+import pt.aguiarvieira.filum.model.MediaItem
 import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.model.PostMedia
 
@@ -24,6 +25,15 @@ object SamplePosts {
             title = "Lisbon trams at golden hour",
             score = 2_930, commentCount = 87, ageLabel = "2h", domain = "i.redd.it",
             media = PostMedia(aspectRatio = 3f / 4f, placeholderArgb = 0xFFD08A3E, galleryCount = 6),
+            // Blank URLs: screenshots render the placeholder frame instead of fetching.
+            mediaItems = List(6) { i ->
+                MediaItem.Image(
+                    url = "",
+                    width = 1200,
+                    height = 1600,
+                    caption = if (i == 1) "Tram 28 climbing to Graça, just before sunset" else null,
+                )
+            },
         ),
         Post(
             id = "s4", subreddit = "Kotlin", author = "coroutine_scope",

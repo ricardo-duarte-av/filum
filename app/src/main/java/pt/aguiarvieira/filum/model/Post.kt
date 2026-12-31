@@ -29,6 +29,8 @@ data class Post(
     val suggestedCommentSort: String? = null,
     /** Media referenced from [body]. */
     val bodyMedia: Map<String, InlineMedia> = emptyMap(),
+    /** Full-size media for the viewer, in gallery order. Empty for text posts. */
+    val mediaItems: List<MediaItem> = emptyList(),
 )
 
 enum class Vote(val dir: Int) { Up(1), None(0), Down(-1) }

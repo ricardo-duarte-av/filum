@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.model.PostMedia
+import pt.aguiarvieira.filum.ui.motion.sharedMedia
 
 fun formatCount(n: Int): String = when {
     n >= 1_000_000 -> "%.1fM".format(n / 1_000_000f).replace(".0M", "M")
@@ -55,7 +56,12 @@ data class PostActions(
     val onOpenSubreddit: (String) -> Unit = {},
     val obscureLabel: (Post) -> String? = { null },
     val onReveal: (Post) -> Unit = {},
-)
+    /** Opens the post's media full screen (or its link); null = tapping media opens the post. */
+    val onOpenMedia: ((Post) -> Unit)? = null,
+) {
+    fun mediaClick(post: Post): (() -> Unit)? =
+        onOpenMedia?.takeIf { post.mediaItems.isNotEmpty() }?.let { open -> { open(post) } }
+}
 
 /** "r/sub · u/author · 4h" line, with a tappable subreddit and NSFW / spoiler / pinned tags. */
 @Composable
@@ -167,6 +173,10 @@ fun MediaPreview(
     keepAspect: Boolean = true,
     obscureLabel: String? = null,
     onReveal: () -> Unit = {},
+    /** Opens the media viewer; ignored while obscured (the overlay reveals instead). */
+    onClick: (() -> Unit)? = null,
+    /** Shared-element key matching the viewer's frame. */
+    sharedKey: String? = null,
 ) {
     val motion = MaterialTheme.motionScheme
     val blur by animateDpAsState(
@@ -178,6 +188,8 @@ fun MediaPreview(
     Box(
         modifier = modifier
             .then(if (keepAspect) Modifier.aspectRatio(media.aspectRatio) else Modifier)
+            .then(if (sharedKey != null && obscureLabel == null) Modifier.sharedMedia(sharedKey) else Modifier)
+            .then(if (onClick != null && obscureLabel == null) Modifier.clickable(onClick = onClick) else Modifier)
             .background(
                 Brush.linearGradient(
                     listOf(base, base.copy(alpha = 0.55f).compositeOver(Color.Black)),
@@ -254,9 +266,21 @@ private fun Color.compositeOver(background: Color): Color {
 }
 
 @Composable
-fun Thumbnail(media: PostMedia, modifier: Modifier = Modifier, obscured: Boolean = false) {
+fun Thumbnail(
+    media: PostMedia,
+    modifier: Modifier = Modifier,
+    obscured: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    sharedKey: String? = null,
+) {
     Box(modifier.size(72.dp).clip(MaterialTheme.shapes.medium)) {
-        MediaPreview(media = media, keepAspect = false, modifier = Modifier.matchParentSize().then(if (obscured) Modifier.blur(16.dp) else Modifier))
+        MediaPreview(
+            media = media,
+            keepAspect = false,
+            onClick = onClick.takeIf { !obscured },
+            sharedKey = sharedKey.takeIf { !obscured },
+            modifier = Modifier.matchParentSize().then(if (obscured) Modifier.blur(16.dp) else Modifier),
+        )
         if (obscured) {
             Icon(
                 Icons.Rounded.VisibilityOff,

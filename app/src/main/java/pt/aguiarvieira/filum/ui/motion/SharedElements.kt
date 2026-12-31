@@ -32,7 +32,8 @@ fun Destination(content: @Composable () -> Unit) {
 /** Stable keys for shared elements that cross destinations. */
 object SharedKeys {
     fun postContainer(postId: String) = "post-container-$postId"
-    fun postMedia(postId: String) = "post-media-$postId"
+    /** [origin] tells apart the same post's media in a feed and in its detail screen. */
+    fun postMedia(postId: String, origin: String) = "post-media-$origin-$postId"
 }
 
 /**

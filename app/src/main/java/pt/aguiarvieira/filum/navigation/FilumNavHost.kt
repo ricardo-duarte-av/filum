@@ -14,7 +14,11 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import pt.aguiarvieira.filum.model.FeedTarget
 import pt.aguiarvieira.filum.ui.account.AccountRoute
+import pt.aguiarvieira.filum.model.MediaItem
+import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.ui.feed.FeedRoute
+import pt.aguiarvieira.filum.ui.media.MediaViewerRoute
+import pt.aguiarvieira.filum.ui.motion.MediaViewerDestination
 import pt.aguiarvieira.filum.ui.markdown.LocalRedditLinkHandler
 import pt.aguiarvieira.filum.ui.markdown.RedditLink
 import pt.aguiarvieira.filum.ui.markdown.openInCustomTab
@@ -59,6 +63,15 @@ fun FilumNavHost(accountName: String?) {
         }
     }
 
+    val openMedia: (Post, String) -> Unit = { post, origin ->
+        when (val first = post.mediaItems.firstOrNull()) {
+            null -> navigate(PostKey(post.id))
+            // Links (articles, YouTube, other reddit posts) skip the viewer.
+            is MediaItem.External -> linkHandler(RedditLink.parse(first.url))
+            else -> navigate(MediaKey(post.id, 0, origin))
+        }
+    }
+
     SharedTransitionLayout {
         CompositionLocalProvider(
             LocalSharedTransitionScope provides this,
@@ -91,6 +104,7 @@ fun FilumNavHost(accountName: String?) {
                                 feed = FeedTarget.of(key.subreddit),
                                 accountName = accountName,
                                 onOpenPost = { post -> navigate(PostKey(post.id)) },
+                                onOpenMedia = { post -> openMedia(post, "feed") },
                                 onOpenSubreddit = openSubreddit,
                                 onOpenAccount = if (isRoot) ({ navigate(AccountKey) }) else null,
                                 onSelectFeed = if (isRoot) {
@@ -120,7 +134,13 @@ fun FilumNavHost(accountName: String?) {
                                 onOpenSubreddit = openSubreddit,
                                 onOpenThread = { postId, commentId -> navigate(PostKey(postId, commentId)) },
                                 useContainerTransform = key.focusCommentId == null,
+                                onOpenMedia = { post -> openMedia(post, "detail") },
                             )
+                        }
+                    }
+                    entry<MediaKey>(metadata = MediaViewerDestination.metadata) { key ->
+                        Destination {
+                            MediaViewerRoute(postId = key.postId, index = key.index, origin = key.origin, onBack = pop)
                         }
                     }
                     entry<AccountKey> {

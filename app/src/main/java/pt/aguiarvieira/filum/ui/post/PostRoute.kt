@@ -22,6 +22,7 @@ fun PostRoute(
     onOpenSubreddit: (String) -> Unit,
     onOpenThread: (postId: String, commentId: String?) -> Unit,
     useContainerTransform: Boolean,
+    onOpenMedia: (pt.aguiarvieira.filum.model.Post) -> Unit,
 ) {
     val container = LocalAppContainer.current
     val vm = viewModel(key = "post:$postId:${focusCommentId.orEmpty()}") {
@@ -58,5 +59,6 @@ fun PostRoute(
         },
         onViewAllComments = { onOpenThread(postId, null) },
         onOpenSubreddit = onOpenSubreddit,
+        onOpenMedia = onOpenMedia,
     )
 }

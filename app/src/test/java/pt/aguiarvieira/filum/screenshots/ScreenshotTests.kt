@@ -20,6 +20,7 @@ import pt.aguiarvieira.filum.data.CommentTree
 import pt.aguiarvieira.filum.data.ContentFilters
 import pt.aguiarvieira.filum.data.reddit.CommentSort
 import pt.aguiarvieira.filum.sample.SampleComments
+import pt.aguiarvieira.filum.ui.media.MediaViewerScreen
 import pt.aguiarvieira.filum.data.reddit.FeedSort
 import pt.aguiarvieira.filum.data.reddit.RateLimit
 import pt.aguiarvieira.filum.data.reddit.TimeRange
@@ -62,6 +63,19 @@ class ScreenshotTests {
         time = TimeRange.Week,
         pushed = true,
     )
+
+    @Test fun media_viewer_dark() = snap("media_viewer_dark", dark = true) {
+        MediaViewerScreen(
+            post = SamplePosts.byId("s3"),
+            initialIndex = 1,
+            sharedKey = null,
+            onBack = {},
+            resolve = { error("not used") },
+            onDownload = { _, _ -> },
+            onShare = {},
+            onOpenExternal = {},
+        )
+    }
 
     @Test fun post_detail_light() = snap("post_detail_light", dark = false) {
         PostDetailScreen(post = SamplePosts.byId("s2"), onBack = {})

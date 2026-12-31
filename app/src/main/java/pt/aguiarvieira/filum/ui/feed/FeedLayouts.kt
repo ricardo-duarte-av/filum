@@ -70,7 +70,14 @@ fun PostListLayout(
                         )
                         PostStats(post)
                     }
-                    post.media?.let { Thumbnail(it, obscured = actions.obscureLabel(post) != null) }
+                    post.media?.let {
+                        Thumbnail(
+                            it,
+                            obscured = actions.obscureLabel(post) != null,
+                            onClick = actions.mediaClick(post),
+                            sharedKey = SharedKeys.postMedia(post.id, "feed"),
+                        )
+                    }
                 }
             }
             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -121,6 +128,8 @@ fun PostCardLayout(
                         media = media.copy(aspectRatio = media.aspectRatio.coerceIn(0.8f, 2f)),
                         obscureLabel = actions.obscureLabel(post),
                         onReveal = { actions.onReveal(post) },
+                        onClick = actions.mediaClick(post),
+                        sharedKey = SharedKeys.postMedia(post.id, "feed"),
                         modifier = Modifier
                             .padding(horizontal = 12.dp)
                             .fillMaxWidth()

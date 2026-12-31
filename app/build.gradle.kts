@@ -95,6 +95,7 @@ kotlin {
             "androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",
             "androidx.compose.animation.ExperimentalSharedTransitionApi",
             "androidx.compose.foundation.layout.ExperimentalLayoutApi",
+            "androidx.media3.common.util.UnstableApi",
         )
     }
 }
@@ -140,6 +141,11 @@ dependencies {
     implementation(libs.androidx.browser)
     implementation(libs.androidx.paging.compose)
     implementation(libs.markdown.renderer.m3)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.exoplayer.dash)
+    implementation(libs.media3.ui.compose.material3)
+    implementation(libs.telephoto.zoomable.image.coil3)
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)

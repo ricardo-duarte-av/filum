@@ -80,6 +80,7 @@ fun PostDetailScreen(
     onContinueThread: (CommentNode.More) -> Unit = {},
     onViewAllComments: () -> Unit = {},
     onOpenSubreddit: ((String) -> Unit)? = null,
+    onOpenMedia: ((Post) -> Unit)? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val motion = MaterialTheme.motionScheme
@@ -114,7 +115,7 @@ fun PostDetailScreen(
                 ),
             ) {
                 item(key = "header", contentType = "header") {
-                    PostHeader(post, onOpenSubreddit)
+                    PostHeader(post, onOpenSubreddit, onOpenMedia)
                 }
                 item(key = "comments-title", contentType = "title") {
                     Column {
@@ -214,7 +215,7 @@ fun PostDetailScreen(
 }
 
 @Composable
-private fun PostHeader(post: Post, onOpenSubreddit: ((String) -> Unit)?) {
+private fun PostHeader(post: Post, onOpenSubreddit: ((String) -> Unit)?, onOpenMedia: ((Post) -> Unit)?) {
     Column(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -222,7 +223,12 @@ private fun PostHeader(post: Post, onOpenSubreddit: ((String) -> Unit)?) {
         PostMetaLine(post, onOpenSubreddit = onOpenSubreddit)
         Text(post.title, style = MaterialTheme.typography.headlineSmallEmphasized)
         post.media?.let {
-            MediaPreview(it, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large))
+            MediaPreview(
+                media = it,
+                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large),
+                onClick = onOpenMedia?.takeIf { post.mediaItems.isNotEmpty() }?.let { open -> { open(post) } },
+                sharedKey = SharedKeys.postMedia(post.id, "detail"),
+            )
         }
         post.body?.let { RedditMarkdown(it, style = MaterialTheme.typography.bodyLarge, media = post.bodyMedia) }
         PostStats(post)

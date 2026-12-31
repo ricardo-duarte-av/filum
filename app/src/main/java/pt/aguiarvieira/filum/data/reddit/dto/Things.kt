@@ -126,6 +126,7 @@ data class RedditVideoDto(
     val height: Int = 0,
     val duration: Int = 0,
     @SerialName("is_gif") val isGif: Boolean = false,
+    @SerialName("has_audio") val hasAudio: Boolean = true,
 )
 
 /** t1: a comment. `replies` is either `""` or a Listing. */

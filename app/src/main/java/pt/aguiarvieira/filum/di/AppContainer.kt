@@ -9,6 +9,7 @@ import io.ktor.client.plugins.UserAgent
 import pt.aguiarvieira.filum.BuildConfig
 import pt.aguiarvieira.filum.data.PostRepository
 import pt.aguiarvieira.filum.data.SettingsRepository
+import pt.aguiarvieira.filum.data.media.MediaResolver
 import pt.aguiarvieira.filum.data.reddit.RedditApi
 import pt.aguiarvieira.filum.data.reddit.RedditHttp
 import pt.aguiarvieira.filum.data.reddit.RedditJson
@@ -41,6 +42,14 @@ class AppContainer(context: Context) {
     val api = RedditApi(http, json)
     val posts = PostRepository(api, json)
     val settings = SettingsRepository(context)
+
+    /** Third-party media hosts (redgifs, streamable): plain client, no Reddit credentials. */
+    private val mediaHttp = engine.config {
+        expectSuccess = false
+        install(UserAgent) { agent = userAgent }
+        install(HttpTimeout) { requestTimeoutMillis = 20_000 }
+    }
+    val media = MediaResolver(mediaHttp, json)
 }
 
 val LocalAppContainer = staticCompositionLocalOf<AppContainer> {

@@ -2,6 +2,9 @@ package pt.aguiarvieira.filum.ui.motion
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.navigation3.ui.NavDisplay
 
@@ -24,6 +27,24 @@ object ContainerTransformDestination {
                 .apply { targetContentZIndex = -1f }
         } + NavDisplay.predictivePopTransitionSpec { _ ->
             (EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished)
+                .apply { targetContentZIndex = -1f }
+        }
+}
+
+/**
+ * The media viewer: the backdrop fades while the tapped preview morphs into the full-size media
+ * (shared element). Popping, including the predictive back gesture, reverses it over the screen
+ * underneath, which stays put.
+ */
+object MediaViewerDestination {
+    val metadata: Map<String, Any> =
+        NavDisplay.transitionSpec {
+            (fadeIn(tween(220)) togetherWith ExitTransition.KeepUntilTransitionsFinished)
+        } + NavDisplay.popTransitionSpec {
+            (EnterTransition.None togetherWith fadeOut(tween(200)))
+                .apply { targetContentZIndex = -1f }
+        } + NavDisplay.predictivePopTransitionSpec { _ ->
+            (EnterTransition.None togetherWith fadeOut(tween(200)))
                 .apply { targetContentZIndex = -1f }
         }
 }
