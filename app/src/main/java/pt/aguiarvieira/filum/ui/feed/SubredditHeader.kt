@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -51,30 +52,21 @@ fun SubredditHeader(
                 AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
             }
         }
+        // Icon overlaps the banner; Join sits opposite it. Text goes underneath so nothing wraps into it.
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp).height(52.dp),
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CommunityIcon(
                 community.iconUrl,
                 community.name,
                 size = 72.dp,
-                modifier = Modifier.offset(y = (-24).dp),
+                // Taller than the row: let it overflow upwards onto the banner.
+                modifier = Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true),
             )
-            Column(Modifier.weight(1f).padding(top = 8.dp)) {
-                Text("r/${community.name}", style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    listOfNotNull(
-                        membersLabel(community.subscribers),
-                        community.activeUsers?.takeIf { it > 0 }?.let { "${formatCount(it)} online" },
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Box(Modifier.weight(1f))
             if (onToggleSubscribe != null) {
-                AnimatedContent(targetState = community.isSubscribed, label = "join", modifier = Modifier.padding(bottom = 4.dp)) { joined ->
+                AnimatedContent(targetState = community.isSubscribed, label = "join") { joined ->
                     if (joined) {
                         OutlinedButton(onClick = { onToggleSubscribe(false) }, shapes = ButtonDefaults.shapes()) {
                             Icon(Icons.Rounded.Check, contentDescription = null)
@@ -89,14 +81,27 @@ fun SubredditHeader(
                 }
             }
         }
-        if (community.description.isNotBlank()) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("r/${community.name}", style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                community.description,
+                listOfNotNull(
+                    membersLabel(community.subscribers),
+                    community.activeUsers?.takeIf { it > 0 }?.let { "${formatCount(it)} online" },
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
-                maxLines = 3,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 24.dp).offset(y = (-8).dp),
             )
+            if (community.description.isNotBlank()) {
+                Text(
+                    community.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
         }
     }
 }
