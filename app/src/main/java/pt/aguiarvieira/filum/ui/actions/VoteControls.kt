@@ -135,7 +135,7 @@ private fun VoteToggle(
         }
         seen = checked
     }
-    val burstShape = remember { MaterialShapes.SoftBurst.toShape() }
+    val burstShape = MaterialShapes.SoftBurst.toShape()
     Box(contentAlignment = Alignment.Center) {
         if (burst.value < 1f) {
             Box(

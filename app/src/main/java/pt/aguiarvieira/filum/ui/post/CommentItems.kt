@@ -7,7 +7,7 @@ import pt.aguiarvieira.filum.ui.common.SwipeActions
 import pt.aguiarvieira.filum.ui.motion.SharedKeys
 import pt.aguiarvieira.filum.ui.motion.containerTransform
 import androidx.compose.material.icons.Icons
-androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
