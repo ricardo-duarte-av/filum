@@ -1,5 +1,9 @@
 package pt.aguiarvieira.filum.ui.feed
 
+import pt.aguiarvieira.filum.model.FeedLayout
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,6 +48,8 @@ private fun FeedSort.icon(): ImageVector = when (this) {
 /** Sort picker. Top / Controversial reveal a time-range chip row before applying. */
 @Composable
 fun SortSheet(
+    layout: FeedLayout? = null,
+    onLayoutChange: (FeedLayout) -> Unit = {},
     current: FeedSort,
     currentTime: TimeRange?,
     allowBest: Boolean,
@@ -54,6 +60,20 @@ fun SortSheet(
     var pending by remember { mutableStateOf(current) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            if (layout != null) {
+                Text(
+                    "Layout",
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+                FeedLayoutSwitcher(
+                    selected = layout,
+                    onSelect = onLayoutChange,
+                    showLabels = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+                )
+                Spacer(Modifier.height(16.dp))
+            }
             Text(
                 "Sort posts",
                 style = MaterialTheme.typography.titleLargeEmphasized,

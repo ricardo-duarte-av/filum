@@ -40,6 +40,57 @@ object SharedKeys {
     const val MESSAGE_FAB = "fab-message"
     fun replyFab(postId: String) = "fab-reply-$postId"
     fun searchButton(scope: String?) = "search-button-${scope.orEmpty()}"
+    fun comment(commentId: String) = "comment-$commentId"
+    fun profileComment(fullname: String) = "profile-comment-$fullname"
+    fun inboxMessage(fullname: String) = "inbox-$fullname"
+    /** The "r/name" and "u/name" labels on a post, which fly into the feed / profile they open. */
+    fun subredditLabel(postId: String) = "subreddit-label-$postId"
+    fun authorLabel(postId: String) = "author-label-$postId"
+}
+
+/**
+ * Feed layouts morphing into one another (List / Card / Gallery) and placeholders morphing into the
+ * posts that replace them. Items are matched by their position ("slot") in the feed, inside the
+ * AnimatedContent that swaps layouts; [prefix] keeps two feeds' slots apart during navigation.
+ */
+class LayoutMorph(val scope: AnimatedVisibilityScope, val prefix: String)
+
+val LocalLayoutMorph = staticCompositionLocalOf<LayoutMorph?> { null }
+
+@Composable
+fun Modifier.layoutMorph(slot: Int, shape: Shape): Modifier {
+    val shared = LocalSharedTransitionScope.current ?: return this
+    val morph = LocalLayoutMorph.current ?: return this
+    val motion = MaterialTheme.motionScheme
+    val boundsSpec = motion.defaultSpatialSpec<Rect>()
+    return with(shared) {
+        this@layoutMorph.sharedBounds(
+            sharedContentState = rememberSharedContentState("${morph.prefix}-slot-$slot"),
+            animatedVisibilityScope = morph.scope,
+            enter = fadeIn(motion.defaultEffectsSpec()),
+            exit = fadeOut(motion.fastEffectsSpec()),
+            boundsTransform = BoundsTransform { _, _ -> boundsSpec },
+            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+            clipInOverlayDuringTransition = OverlayClip(shape),
+        )
+    }
+}
+
+/** Text that flies to (and scales into) matching text on the next screen; no-op when [key] is null. */
+@Composable
+fun Modifier.sharedText(key: String?): Modifier {
+    if (key == null) return this
+    val shared = LocalSharedTransitionScope.current ?: return this
+    val destination = LocalDestinationScope.current ?: return this
+    val boundsSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
+    return with(shared) {
+        this@sharedText.sharedBounds(
+            sharedContentState = rememberSharedContentState(key),
+            animatedVisibilityScope = destination,
+            boundsTransform = BoundsTransform { _, _ -> boundsSpec },
+            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(androidx.compose.ui.layout.ContentScale.Fit, androidx.compose.ui.Alignment.CenterStart),
+        )
+    }
 }
 
 /** The destination side of a button -> screen container transform; no-op when [key] is null. */

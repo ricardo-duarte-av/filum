@@ -1,5 +1,8 @@
 package pt.aguiarvieira.filum.ui.user
 
+import pt.aguiarvieira.filum.ui.motion.SharedKeys
+import pt.aguiarvieira.filum.ui.motion.containerTransform
+import pt.aguiarvieira.filum.ui.motion.sharedText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,11 +71,13 @@ fun UserRoute(
     initialTab: String?,
     onBack: () -> Unit,
     onOpenPost: (Post) -> Unit,
-    onOpenComment: (postId: String, commentId: String) -> Unit,
+    onOpenComment: (postId: String, commentId: String, morphFrom: String?) -> Unit,
     onOpenMedia: (Post) -> Unit,
     onOpenSubreddit: (String) -> Unit,
     onOpenUser: (String) -> Unit,
     onMessage: ((String) -> Unit)?,
+    /** Shared key of the "u/name" label this profile was opened from. */
+    titleMorphKey: String? = null,
 ) {
     val container = LocalAppContainer.current
     val auth by container.auth.state.collectAsStateWithLifecycle(initialValue = null)
@@ -118,7 +123,7 @@ fun UserRoute(
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
-            item(key = "header") { ProfileHeader(name, profile, error, onRetry = vm::loadProfile) }
+            item(key = "header") { ProfileHeader(name, profile, error, onRetry = vm::loadProfile, nameMorphKey = titleMorphKey) }
             stickyHeader(key = "tabs") {
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     PrimaryScrollableTabRow(selectedTabIndex = vm.tabs.indexOf(tab).coerceAtLeast(0), edgePadding = 12.dp) {
@@ -148,8 +153,13 @@ fun UserRoute(
                 else -> {
                     items(items.itemCount, key = items.itemKey { it.key }) { i ->
                         when (val item = items[i]) {
-                            is ProfileItem.PostItem -> PostListRow(actions.current(item.post), actions)
-                            is ProfileItem.CommentItem -> UserCommentRow(item.comment, onClick = { onOpenComment(item.comment.postId, item.comment.id) }, onOpenSubreddit)
+                            is ProfileItem.PostItem -> PostListRow(actions.current(item.post), actions, Modifier.animateItem())
+                            is ProfileItem.CommentItem -> UserCommentRow(
+                                item.comment,
+                                onClick = { onOpenComment(item.comment.postId, item.comment.id, SharedKeys.profileComment(item.comment.fullname)) },
+                                onOpenSubreddit,
+                                modifier = Modifier.animateItem(),
+                            )
                             null -> Unit
                         }
                     }
@@ -161,7 +171,7 @@ fun UserRoute(
 }
 
 @Composable
-private fun ProfileHeader(name: String, profile: UserProfile?, error: String?, onRetry: () -> Unit) {
+private fun ProfileHeader(name: String, profile: UserProfile?, error: String?, onRetry: () -> Unit, nameMorphKey: String? = null) {
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         Box(
             Modifier
@@ -178,7 +188,14 @@ private fun ProfileHeader(name: String, profile: UserProfile?, error: String?, o
         Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             UserAvatar(profile?.iconUrl, name, size = 80.dp, modifier = Modifier.offset(y = (-28).dp))
             Column(Modifier.padding(top = 8.dp)) {
-                Text("u/$name", style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "u/$name",
+                    style = MaterialTheme.typography.headlineSmallEmphasized,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // The tapped "u/name" label flies in to become this.
+                    modifier = Modifier.sharedText(nameMorphKey),
+                )
                 when {
                     profile != null -> Text(
                         "${formatCount(profile.totalKarma)} karma" + profile.accountAge.takeIf(String::isNotBlank)?.let { " · Redditor for $it" }.orEmpty(),
@@ -211,8 +228,16 @@ private fun KarmaStat(value: String, label: String) {
 
 /** A comment outside its thread: which post it's on, then the comment. Tap opens it in context. */
 @Composable
-fun UserCommentRow(comment: UserComment, onClick: () -> Unit, onOpenSubreddit: (String) -> Unit) {
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
+fun UserCommentRow(comment: UserComment, onClick: () -> Unit, onOpenSubreddit: (String) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        // Its thread grows out of this row.
+        modifier = Modifier
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .containerTransform(SharedKeys.profileComment(comment.fullname), MaterialTheme.shapes.medium),
+    ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -234,4 +259,5 @@ fun UserCommentRow(comment: UserComment, onClick: () -> Unit, onOpenSubreddit: (
         }
     }
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    }
 }

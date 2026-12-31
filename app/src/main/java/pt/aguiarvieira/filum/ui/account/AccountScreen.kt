@@ -57,7 +57,6 @@ fun AccountRoute(onBack: () -> Unit, onChangeClient: () -> Unit) {
     val scope = rememberCoroutineScope()
     val state by container.auth.state.collectAsStateWithLifecycle(initialValue = null)
     val rateLimit by container.http.rateLimit.collectAsStateWithLifecycle()
-    val filters by container.settings.contentFilters.collectAsStateWithLifecycle(initialValue = ContentFilters())
     // Re-read when coming back from the system settings page.
     var linkStatus by remember { mutableStateOf(LinkHandling.status(context)) }
     LifecycleResumeEffect(Unit) {
@@ -73,9 +72,6 @@ fun AccountRoute(onBack: () -> Unit, onChangeClient: () -> Unit) {
         onChangeClient = onChangeClient,
         onLogin = { scope.launch { launchRedditLogin(context, container.auth) } },
         onLogout = { scope.launch { container.auth.logout() } },
-        filters = filters,
-        onBlurNsfwChange = { scope.launch { container.settings.setBlurNsfw(it) } },
-        onBlurSpoilersChange = { scope.launch { container.settings.setBlurSpoilers(it) } },
         linkStatus = linkStatus,
         onOpenLinkSettings = { LinkHandling.openSettings(context) },
     )
@@ -91,9 +87,6 @@ fun AccountScreen(
     onLogout: () -> Unit,
     onChangeClient: () -> Unit,
     modifier: Modifier = Modifier,
-    filters: ContentFilters = ContentFilters(),
-    onBlurNsfwChange: (Boolean) -> Unit = {},
-    onBlurSpoilersChange: (Boolean) -> Unit = {},
     linkStatus: LinkHandlingStatus? = null,
     onOpenLinkSettings: () -> Unit = {},
 ) {
@@ -174,23 +167,6 @@ fun AccountScreen(
                 },
                 leadingContent = { Icon(Icons.Rounded.Speed, contentDescription = null) },
             ) { Text("API requests") }
-            Text(
-                "Content",
-                style = MaterialTheme.typography.titleSmallEmphasized,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 24.dp, top = 16.dp),
-            )
-            ListItem(
-                onClick = { onBlurNsfwChange(!filters.blurNsfw) },
-                supportingContent = { Text("Tap a blurred image to reveal it") },
-                leadingContent = { Icon(Icons.Rounded.VisibilityOff, contentDescription = null) },
-                trailingContent = { Switch(checked = filters.blurNsfw, onCheckedChange = onBlurNsfwChange) },
-            ) { Text("Blur NSFW media") }
-            ListItem(
-                onClick = { onBlurSpoilersChange(!filters.blurSpoilers) },
-                leadingContent = { Icon(Icons.Rounded.VisibilityOff, contentDescription = null) },
-                trailingContent = { Switch(checked = filters.blurSpoilers, onCheckedChange = onBlurSpoilersChange) },
-            ) { Text("Blur spoilers") }
             Text(
                 "Links",
                 style = MaterialTheme.typography.titleSmallEmphasized,

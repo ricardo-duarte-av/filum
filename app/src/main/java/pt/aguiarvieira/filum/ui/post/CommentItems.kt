@@ -1,6 +1,13 @@
 package pt.aguiarvieira.filum.ui.post
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.rounded.ArrowUpward
+import pt.aguiarvieira.filum.model.Vote
+import pt.aguiarvieira.filum.ui.common.SwipeAction
+import pt.aguiarvieira.filum.ui.common.SwipeActions
+import pt.aguiarvieira.filum.ui.motion.SharedKeys
+import pt.aguiarvieira.filum.ui.motion.containerTransform
+import androidx.compose.material.icons.Icons
+androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,9 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Icon
@@ -53,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.filum.data.CommentRow
 import pt.aguiarvieira.filum.model.CommentNode
-import pt.aguiarvieira.filum.model.Vote
 import pt.aguiarvieira.filum.ui.feed.formatCount
 import pt.aguiarvieira.filum.ui.markdown.RedditMarkdown
 
@@ -114,15 +118,40 @@ fun CommentItem(
     val comment = row.node as? CommentNode.Item ?: return
     val motion = MaterialTheme.motionScheme
     val background by animateColorAsState(
-        if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+        // Opaque, so a swipe reveals its action behind the comment rather than through it.
+        if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
         motion.defaultEffectsSpec(),
         label = "comment-selected",
     )
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
     Threaded(comment.depth, modifier) {
+        // Swipe right to upvote, left to reply.
+        SwipeActions(
+            startToEnd = actions?.let {
+                SwipeAction(
+                    icon = Icons.Rounded.ArrowUpward,
+                    label = if (comment.vote == Vote.Up) "Remove upvote" else "Upvote",
+                    container = colors.primaryContainer,
+                    content = colors.onPrimaryContainer,
+                ) { it.onVote(comment, if (comment.vote == Vote.Up) Vote.None else Vote.Up) }
+            },
+            endToStart = actions?.let {
+                SwipeAction(
+                    icon = Icons.AutoMirrored.Rounded.Reply,
+                    label = "Reply",
+                    container = colors.secondaryContainer,
+                    content = colors.onSecondaryContainer,
+                ) { it.onReply(comment) }
+            },
+            shape = shape,
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.medium)
+                // The reply composer grows out of this comment.
+                .containerTransform(SharedKeys.comment(comment.id), shape)
+                .clip(shape)
                 .background(background)
                 .combinedClickable(
                     onClickLabel = if (actions != null) "Show actions" else "Collapse",
@@ -151,6 +180,7 @@ fun CommentItem(
                     CommentActionBar(comment, actions)
                 }
             }
+        }
         }
     }
 }

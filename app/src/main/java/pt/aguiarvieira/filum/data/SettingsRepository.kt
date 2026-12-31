@@ -16,6 +16,16 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 
 data class ContentFilters(val blurNsfw: Boolean = true, val blurSpoilers: Boolean = true)
 
+enum class ThemeMode(val label: String) { System("System"), Light("Light"), Dark("Dark") }
+
+/** How the app looks: light/dark, pure black, wallpaper colours, image-coloured cards. */
+data class Appearance(
+    val themeMode: ThemeMode = ThemeMode.System,
+    val pureBlack: Boolean = false,
+    val dynamicColor: Boolean = true,
+    val imageColors: Boolean = true,
+)
+
 /** Non-secret user preferences. */
 class SettingsRepository(context: Context) {
     private val store = context.applicationContext.settingsDataStore
@@ -23,6 +33,26 @@ class SettingsRepository(context: Context) {
     private val blurNsfwKey = booleanPreferencesKey("blur_nsfw")
     private val blurSpoilersKey = booleanPreferencesKey("blur_spoilers")
     private val defaultLayoutKey = stringPreferencesKey("layout_default")
+    private val themeModeKey = stringPreferencesKey("theme_mode")
+    private val pureBlackKey = booleanPreferencesKey("pure_black")
+    private val dynamicColorKey = booleanPreferencesKey("dynamic_color")
+    private val imageColorsKey = booleanPreferencesKey("image_colors")
+
+    val appearance: Flow<Appearance> = store.data
+        .map { prefs ->
+            Appearance(
+                themeMode = ThemeMode.entries.firstOrNull { it.name == prefs[themeModeKey] } ?: ThemeMode.System,
+                pureBlack = prefs[pureBlackKey] ?: false,
+                dynamicColor = prefs[dynamicColorKey] ?: true,
+                imageColors = prefs[imageColorsKey] ?: true,
+            )
+        }
+        .distinctUntilChanged()
+
+    suspend fun setThemeMode(mode: ThemeMode) = store.edit { it[themeModeKey] = mode.name }
+    suspend fun setPureBlack(value: Boolean) = store.edit { it[pureBlackKey] = value }
+    suspend fun setDynamicColor(value: Boolean) = store.edit { it[dynamicColorKey] = value }
+    suspend fun setImageColors(value: Boolean) = store.edit { it[imageColorsKey] = value }
 
     private fun layoutKey(feedId: String) = stringPreferencesKey("layout:$feedId")
 

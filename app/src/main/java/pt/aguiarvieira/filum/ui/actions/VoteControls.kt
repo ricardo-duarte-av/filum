@@ -1,5 +1,17 @@
 package pt.aguiarvieira.filum.ui.actions
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.slideInVertically
@@ -113,18 +125,46 @@ private fun VoteToggle(
     size: androidx.compose.ui.unit.DpSize,
     content: @Composable () -> Unit,
 ) {
-    IconToggleButton(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        shapes = IconButtonDefaults.toggleableShapes(),
-        enabled = enabled,
-        colors = IconButtonDefaults.iconToggleButtonColors(
-            checkedContainerColor = checkedColor.copy(alpha = 0.16f),
-            checkedContentColor = checkedColor,
-        ),
-        modifier = Modifier.size(size),
-        content = content,
-    )
+    // A burst shape blooms and spins out from behind the arrow each time the vote is cast.
+    val burst = remember { Animatable(1f) }
+    var seen by remember { mutableStateOf(checked) }
+    LaunchedEffect(checked) {
+        if (checked && !seen) {
+            burst.snapTo(0f)
+            burst.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
+        }
+        seen = checked
+    }
+    val burstShape = remember { MaterialShapes.SoftBurst.toShape() }
+    Box(contentAlignment = Alignment.Center) {
+        if (burst.value < 1f) {
+            Box(
+                Modifier
+                    .size(size)
+                    .graphicsLayer {
+                        val t = burst.value
+                        val scale = 0.5f + 1.1f * t
+                        scaleX = scale
+                        scaleY = scale
+                        rotationZ = 72f * t
+                        alpha = 0.55f * (1f - t)
+                    }
+                    .background(checkedColor, burstShape),
+            )
+        }
+        IconToggleButton(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            shapes = IconButtonDefaults.toggleableShapes(),
+            enabled = enabled,
+            colors = IconButtonDefaults.iconToggleButtonColors(
+                checkedContainerColor = checkedColor.copy(alpha = 0.16f),
+                checkedContentColor = checkedColor,
+            ),
+            modifier = Modifier.size(size),
+            content = content,
+        )
+    }
 }
 
 @Composable

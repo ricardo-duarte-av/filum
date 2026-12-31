@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.BackHandler
 import pt.aguiarvieira.filum.ui.motion.SharedKeys
 import pt.aguiarvieira.filum.ui.theme.ImageSeeds
 import pt.aguiarvieira.filum.ui.theme.PostImageTheme
@@ -63,6 +64,8 @@ fun PostRoute(
     useContainerTransform: Boolean,
     onOpenMedia: (Post) -> Unit,
     onCompose: (ComposeKey) -> Unit,
+    /** Shared key of the row this post grew out of, when it isn't the post's own card. */
+    containerKey: String? = null,
 ) {
     val container = LocalAppContainer.current
     val interactions = container.interactions
@@ -107,10 +110,15 @@ fun PostRoute(
                     contextAuthor = target.author,
                     contextText = target.body.take(CONTEXT_EXCERPT),
                     parentDepth = target.depth,
+                    // The composer grows out of the comment being answered.
+                    morphFrom = SharedKeys.comment(target.id),
                 )
             },
         )
     }
+
+    // Back first closes a comment's action bar, then leaves.
+    BackHandler(enabled = state.selectedCommentId != null) { vm.selectComment(null) }
 
     // Same image colours as the card it grew from (cached, so no fade on the way in). Blurred posts
     // only take them once they've been seen unblurred in a feed.
@@ -124,6 +132,7 @@ fun PostRoute(
         error = state.error,
         isFocusedThread = focusCommentId != null,
         useContainerTransform = useContainerTransform,
+        containerKey = containerKey,
         onBack = onBack,
         onRetry = { vm.load() },
         onSortChange = vm::setSort,

@@ -75,6 +75,8 @@ fun PostDetailScreen(
     isFocusedThread: Boolean = false,
     /** Set when this screen is the far end of the post card's container transform. */
     useContainerTransform: Boolean = true,
+    /** Overrides the shared key the screen grows out of (rows in profiles and the inbox). */
+    containerKey: String? = null,
     onRetry: () -> Unit = {},
     onSortChange: (CommentSort) -> Unit = {},
     onToggleCollapse: (String) -> Unit = {},
@@ -96,7 +98,7 @@ fun PostDetailScreen(
         modifier = modifier
             .then(
                 if (useContainerTransform) {
-                    Modifier.containerTransform(SharedKeys.postContainer(post.id), MaterialTheme.shapes.large)
+                    Modifier.containerTransform(containerKey ?: SharedKeys.postContainer(post.id), MaterialTheme.shapes.large)
                 } else {
                     Modifier
                 },

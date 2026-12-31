@@ -39,6 +39,14 @@ import androidx.paging.compose.itemKey
 import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.ui.motion.SharedKeys
 import pt.aguiarvieira.filum.ui.motion.containerTransform
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkRemove
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Bookmark
+import pt.aguiarvieira.filum.model.Vote
+import pt.aguiarvieira.filum.ui.common.SwipeAction
+import pt.aguiarvieira.filum.ui.common.SwipeActions
+import pt.aguiarvieira.filum.ui.motion.layoutMorph
 import pt.aguiarvieira.filum.ui.theme.PostImageTheme
 
 /** Compact, dense rows with a trailing thumbnail. */
@@ -54,7 +62,7 @@ fun PostListLayout(
         header?.let { item(key = "header", contentType = "header") { it() } }
         items(count = posts.itemCount, key = posts.itemKey { it.id }, contentType = { "post" }) { index ->
             val post = posts[index]?.let(actions.current) ?: return@items
-            PostListRow(post, actions, Modifier.animateItem())
+            PostListRow(post, actions, Modifier.animateItem(), slot = index)
         }
         item(key = "footer", contentType = "footer") { PagingFooter(posts) }
     }
@@ -62,14 +70,16 @@ fun PostListLayout(
 
 /** One compact row of the List layout (also used by search results and profiles). */
 @Composable
-fun PostListRow(post: Post, actions: PostActions, modifier: Modifier = Modifier) {
+fun PostListRow(post: Post, actions: PostActions, modifier: Modifier = Modifier, slot: Int? = null) {
     val shape = MaterialTheme.shapes.medium
+    val (swipeStart, swipeEnd) = postSwipeActions(post, actions)
     // One root so lazy lists can animate the row (and its divider) in, out and around.
     Column(modifier) {
+    SwipeActions(swipeStart, swipeEnd, shape, Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
     Surface(
         shape = shape,
         modifier = Modifier
-            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .then(if (slot != null) Modifier.layoutMorph(slot, shape) else Modifier)
             .containerTransform(SharedKeys.postContainer(post.id), shape)
             .clip(shape)
             .postClicks(post, actions),
@@ -80,7 +90,7 @@ fun PostListRow(post: Post, actions: PostActions, modifier: Modifier = Modifier)
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                PostMetaLine(post, onOpenSubreddit = actions.onOpenSubreddit, onOpenUser = actions.onOpenUser)
+                FeedMetaLine(post, actions)
                 Text(
                     post.title,
                     style = MaterialTheme.typography.titleMedium,
@@ -98,6 +108,7 @@ fun PostListRow(post: Post, actions: PostActions, modifier: Modifier = Modifier)
                 )
             }
         }
+    }
     }
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
     }
@@ -123,20 +134,21 @@ fun PostCardLayout(
             // Each card takes its colours from its image (fading in once they're known).
             PostImageTheme(post.media, enabled = actions.obscureLabel(post) == null) {
                 val shape = MaterialTheme.shapes.large
+                val (swipeStart, swipeEnd) = postSwipeActions(post, actions)
+                SwipeActions(swipeStart, swipeEnd, shape, Modifier.animateItem().padding(horizontal = 12.dp).fillMaxWidth()) {
                 ElevatedCard(
                     shape = shape,
                     // A step up from the default so the image's tint reads on the card itself.
                     colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                     modifier = Modifier
-                        .animateItem()
-                        .padding(horizontal = 12.dp)
                         .fillMaxWidth()
+                        .layoutMorph(index, shape)
                         .containerTransform(SharedKeys.postContainer(post.id), shape)
                         .clip(shape)
                         .postClicks(post, actions),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PostMetaLine(post, onOpenSubreddit = actions.onOpenSubreddit, onOpenUser = actions.onOpenUser)
+                        FeedMetaLine(post, actions)
                         Text(post.title, style = MaterialTheme.typography.titleLargeEmphasized)
                         post.body?.takeIf { !post.isSpoiler || actions.obscureLabel(post) == null }?.let {
                             Text(
@@ -162,6 +174,7 @@ fun PostCardLayout(
                         )
                     }
                     FeedPostActions(post, actions, Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), expanded = true)
+                }
                 }
             }
         }
@@ -196,6 +209,7 @@ fun PostGalleryLayout(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier
                         .animateItem()
+                        .layoutMorph(index, shape)
                         .containerTransform(SharedKeys.postContainer(post.id), shape)
                         .clip(shape)
                         .postClicks(post, actions),
@@ -265,4 +279,49 @@ fun PagingFooter(posts: LazyPagingItems<*>) {
             )
         }
     }
+}
+
+/** Meta line whose subreddit / author labels fly into the screen they open (when the feed supports it). */
+@Composable
+private fun FeedMetaLine(post: Post, actions: PostActions) {
+    val subredditKey = SharedKeys.subredditLabel(post.id).takeIf { actions.onOpenSubredditMorph != null }
+    val authorKey = SharedKeys.authorLabel(post.id).takeIf { actions.onOpenUserMorph != null }
+    PostMetaLine(
+        post,
+        onOpenSubreddit = { name ->
+            val morph = actions.onOpenSubredditMorph
+            if (morph != null && subredditKey != null) morph(name, subredditKey) else actions.onOpenSubreddit(name)
+        },
+        onOpenUser = actions.onOpenUser?.let { open ->
+            { name: String ->
+                val morph = actions.onOpenUserMorph
+                if (morph != null && authorKey != null) morph(name, authorKey) else open(name)
+            }
+        },
+        subredditMorphKey = subredditKey,
+        authorMorphKey = authorKey,
+    )
+}
+
+/** Swipe right to upvote (again to clear), left to save / unsave. None when read-only. */
+@Composable
+fun postSwipeActions(post: Post, actions: PostActions): Pair<SwipeAction?, SwipeAction?> {
+    val colors = MaterialTheme.colorScheme
+    val upvote = actions.onVote?.let { vote ->
+        SwipeAction(
+            icon = Icons.Rounded.ArrowUpward,
+            label = if (post.vote == Vote.Up) "Remove upvote" else "Upvote",
+            container = colors.primaryContainer,
+            content = colors.onPrimaryContainer,
+        ) { vote(post, if (post.vote == Vote.Up) Vote.None else Vote.Up) }
+    }
+    val save = actions.onSave?.let { setSaved ->
+        SwipeAction(
+            icon = if (post.isSaved) Icons.Outlined.BookmarkRemove else Icons.Rounded.Bookmark,
+            label = if (post.isSaved) "Unsave" else "Save",
+            container = colors.tertiaryContainer,
+            content = colors.onTertiaryContainer,
+        ) { setSaved(post, !post.isSaved) }
+    }
+    return upvote to save
 }

@@ -57,7 +57,7 @@ import pt.aguiarvieira.filum.ui.markdown.RedditMarkdown
 @Composable
 fun InboxRoute(
     onBack: () -> Unit,
-    onOpenComment: (postId: String, commentId: String?) -> Unit,
+    onOpenComment: (postId: String, commentId: String?, morphFrom: String?) -> Unit,
     onOpenUser: (String) -> Unit,
     onReply: (InboxMessage) -> Unit,
     onNewMessage: () -> Unit,
@@ -123,7 +123,9 @@ fun InboxRoute(
                             sent = tab == InboxTab.Sent,
                             onClick = {
                                 vm.markRead(message)
-                                if (message.isComment && message.postId != null) onOpenComment(message.postId, message.commentId)
+                                if (message.isComment && message.postId != null) {
+                                    onOpenComment(message.postId, message.commentId, SharedKeys.inboxMessage(message.fullname))
+                                }
                             },
                             onReply = {
                                 vm.markRead(message)
@@ -152,7 +154,15 @@ private fun MessageRow(
         MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "unread",
     )
-    Surface(onClick = onClick, color = container, shape = MaterialTheme.shapes.medium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
+    Surface(
+        onClick = onClick,
+        color = container,
+        shape = MaterialTheme.shapes.medium,
+        // The thread a reply belongs to grows out of this row.
+        modifier = Modifier
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .containerTransform(SharedKeys.inboxMessage(message.fullname), MaterialTheme.shapes.medium),
+    ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,6 +64,7 @@ data class DrawerActions(
     val onSaved: () -> Unit,
     val onAccount: () -> Unit,
     val onLogin: () -> Unit,
+    val onSettings: () -> Unit = {},
 )
 
 /**
@@ -108,7 +110,8 @@ fun AppDrawer(
                         DrawerItem("Profile", Icons.Rounded.Person, false, onClick = actions.onProfile)
                         DrawerItem("Saved", Icons.Rounded.Bookmark, false, onClick = actions.onSaved)
                     }
-                    DrawerItem("Account & settings", Icons.Rounded.Settings, false, onClick = actions.onAccount)
+                    DrawerItem("Settings", Icons.Rounded.Settings, false, onClick = actions.onSettings)
+                    DrawerItem("Account", Icons.Rounded.AccountCircle, false, onClick = actions.onAccount)
                     HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     OutlinedTextField(
                         value = filter,

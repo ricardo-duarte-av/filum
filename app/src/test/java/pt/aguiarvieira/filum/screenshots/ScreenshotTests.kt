@@ -38,6 +38,12 @@ import pt.aguiarvieira.filum.navigation.ComposeMode
 import androidx.compose.foundation.text.input.TextFieldState
 import pt.aguiarvieira.filum.ui.setup.ClientSetupScreen
 import pt.aguiarvieira.filum.ui.theme.FilumTheme
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.dp
+import pt.aguiarvieira.filum.data.Appearance
+import pt.aguiarvieira.filum.data.ThemeMode
+import pt.aguiarvieira.filum.ui.common.FeedSkeleton
+import pt.aguiarvieira.filum.ui.settings.SettingsScreen
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.rememberDrawerState
 import pt.aguiarvieira.filum.model.Community
@@ -89,6 +95,32 @@ class ScreenshotTests {
             )
         },
     )
+
+    @Test fun feed_loading_light() = snap("feed_loading_light", dark = false) {
+        androidx.compose.material3.Surface {
+            FeedSkeleton(FeedLayout.Card, PaddingValues(top = 16.dp))
+        }
+    }
+
+    @Test fun feed_loading_list_dark() = snap("feed_loading_list_dark", dark = true) {
+        androidx.compose.material3.Surface {
+            FeedSkeleton(FeedLayout.List, PaddingValues(top = 16.dp))
+        }
+    }
+
+    @Test fun settings_dark() = snap("settings_dark", dark = true) {
+        SettingsScreen(
+            appearance = Appearance(themeMode = ThemeMode.Dark, pureBlack = true),
+            filters = ContentFilters(),
+            onBack = {},
+            onThemeMode = {},
+            onPureBlack = {},
+            onDynamicColor = {},
+            onImageColors = {},
+            onBlurNsfw = {},
+            onBlurSpoilers = {},
+        )
+    }
 
     @Test fun drawer_light() = snap("drawer_light", dark = false) {
         AppDrawer(

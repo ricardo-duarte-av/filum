@@ -1,5 +1,6 @@
 package pt.aguiarvieira.filum.ui.feed
 
+import pt.aguiarvieira.filum.ui.motion.sharedText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,6 +75,9 @@ data class PostActions(
     /** Long-press / overflow: the post's action sheet. */
     val onMenu: ((Post) -> Unit)? = null,
     val onOpenUser: ((String) -> Unit)? = null,
+    /** Like [onOpenSubreddit] / [onOpenUser], plus the shared key of the label that was tapped. */
+    val onOpenSubredditMorph: ((name: String, morphKey: String) -> Unit)? = null,
+    val onOpenUserMorph: ((name: String, morphKey: String) -> Unit)? = null,
 ) {
     fun mediaClick(post: Post): (() -> Unit)? =
         onOpenMedia?.takeIf { post.mediaItems.isNotEmpty() }?.let { open -> { open(post) } }
@@ -87,6 +91,9 @@ fun PostMetaLine(
     showAuthor: Boolean = true,
     onOpenSubreddit: ((String) -> Unit)? = null,
     onOpenUser: ((String) -> Unit)? = null,
+    /** Shared keys of the labels, so they fly into the screen they open. */
+    subredditMorphKey: String? = null,
+    authorMorphKey: String? = null,
 ) {
     Row(
         modifier = modifier,
@@ -101,6 +108,7 @@ fun PostMetaLine(
             maxLines = 1,
             modifier = if (onOpenSubreddit != null) {
                 Modifier
+                    .sharedText(subredditMorphKey)
                     .clip(MaterialTheme.shapes.small)
                     .clickable { onOpenSubreddit(post.subreddit) }
                     .padding(vertical = 2.dp)
@@ -109,25 +117,33 @@ fun PostMetaLine(
             },
         )
         val canOpenUser = onOpenUser != null && showAuthor && post.author.isNotBlank() && post.author != "[deleted]"
-        Text(
-            text = buildString {
-                if (showAuthor && post.author.isNotBlank()) append("by u/").append(post.author).append(" · ")
-                append(post.ageLabel)
-            },
-            style = style,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .then(
-                    if (canOpenUser) {
-                        Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Open u/${post.author}") { onOpenUser?.invoke(post.author) }
-                    } else {
-                        Modifier
-                    },
-                ),
-        )
+        Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
+            if (showAuthor && post.author.isNotBlank()) {
+                Text("by ", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                // Its own Text, so the name alone can fly into the profile it opens.
+                Text(
+                    "u/${post.author}",
+                    style = style,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .then(
+                            if (canOpenUser) {
+                                Modifier
+                                    .sharedText(authorMorphKey)
+                                    .clip(MaterialTheme.shapes.small)
+                                    .clickable(onClickLabel = "Open u/${post.author}") { onOpenUser?.invoke(post.author) }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                )
+                Text(" · ", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            Text(post.ageLabel, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
         if (post.isStickied) {
             Icon(
                 Icons.Rounded.PushPin,

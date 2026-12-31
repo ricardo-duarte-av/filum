@@ -12,6 +12,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import pt.aguiarvieira.filum.ui.drawer.AppDrawer
+import pt.aguiarvieira.filum.ui.settings.SettingsRoute
 import pt.aguiarvieira.filum.ui.drawer.DrawerActions
 import pt.aguiarvieira.filum.ui.inbox.InboxRoute
 import pt.aguiarvieira.filum.ui.inbox.NewMessageRoute
@@ -75,7 +76,8 @@ fun FilumNavHost(accountName: String?) {
     // Keys must be unique in the back stack: re-opening something already open brings it to the top
     // (or pops back to it when it's the root).
     val navigate: (NavKey) -> Unit = { key ->
-        when (val index = backStack.indexOf(key)) {
+        val target = key.destination()
+        when (val index = backStack.indexOfFirst { it.destination() == target }) {
             -1 -> backStack.add(key)
             0 -> while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
             backStack.lastIndex -> Unit
@@ -197,6 +199,7 @@ fun FilumNavHost(accountName: String?) {
         onProfile = { closeThen { accountName?.let(openUser) } },
         onSaved = { closeThen { accountName?.let { navigate(UserKey(it, "Saved")) } } },
         onAccount = { closeThen { navigate(AccountKey) } },
+        onSettings = { closeThen { navigate(SettingsKey) } },
         onLogin = { closeThen { scope.launch { launchRedditLogin(context, container.auth) } } },
     )
 
@@ -257,13 +260,26 @@ fun FilumNavHost(accountName: String?) {
                                 onBack = if (isRoot) null else pop,
                                 onOpenUser = openUser,
                                 onEditPost = editPost,
-                                onSubmit = if (accountName != null) ({ navigate(SubmitKey((target as? FeedTarget.Subreddit)?.name?.takeIf { '+' !in it }, morphFrom = SharedKeys.SUBMIT_FAB)) }) else null,
+                                onSubmit = if (accountName != null) {
+                                    { kind ->
+                                        val subreddit = (target as? FeedTarget.Subreddit)?.name?.takeIf { '+' !in it }
+                                        navigate(SubmitKey(subreddit, morphFrom = SharedKeys.SUBMIT_FAB, kind = kind?.name))
+                                    }
+                                } else {
+                                    null
+                                },
+                                onOpenSubredditMorph = { name, from -> navigate(FeedKey(name, morphFrom = from)) },
+                                onOpenUserMorph = { name, from -> navigate(UserKey(name, morphFrom = from)) },
+                                titleMorphKey = key.morphFrom,
                             )
                         }
                     }
                     entry<PostKey>(
-                        // Posts opened from a card morph out of it; focused threads use shared axis.
-                        metadata = { key: PostKey -> if (key.focusCommentId == null) ContainerTransformDestination.metadata else emptyMap() },
+                        // Posts morph out of the card or row they were opened from; other focused
+                        // threads (continue this thread, links) use shared axis.
+                        metadata = { key: PostKey ->
+                            if (key.focusCommentId == null || key.morphFrom != null) ContainerTransformDestination.metadata else emptyMap()
+                        },
                     ) { key ->
                         Destination {
                             PostRoute(
@@ -272,7 +288,8 @@ fun FilumNavHost(accountName: String?) {
                                 onBack = pop,
                                 onOpenSubreddit = openSubreddit,
                                 onOpenThread = { postId, commentId -> navigate(PostKey(postId, commentId)) },
-                                useContainerTransform = key.focusCommentId == null,
+                                useContainerTransform = key.focusCommentId == null || key.morphFrom != null,
+                                containerKey = key.morphFrom,
                                 onOpenMedia = { post -> openMedia(post, "detail") },
                                 onCompose = openCompose,
                             )
@@ -288,6 +305,9 @@ fun FilumNavHost(accountName: String?) {
                             AccountRoute(onBack = pop, onChangeClient = { navigate(ClientSetupKey) })
                         }
                     }
+                    entry<SettingsKey> {
+                        Destination { SettingsRoute(onBack = pop) }
+                    }
                     entry<ClientSetupKey> {
                         Destination { ClientSetupRoute(onDone = pop, onBack = pop) }
                     }
@@ -302,6 +322,7 @@ fun FilumNavHost(accountName: String?) {
                         Destination { Morph(key.morphFrom) {
                             SubmitRoute(
                                 subreddit = key.subreddit,
+                                initialKind = key.kind,
                                 onPosted = { postId ->
                                     // Replace the form with the new post.
                                     backStack.remove(key)
@@ -334,10 +355,11 @@ fun FilumNavHost(accountName: String?) {
                         Destination {
                             UserRoute(
                                 name = key.name,
+                                titleMorphKey = key.morphFrom,
                                 initialTab = key.tab,
                                 onBack = pop,
                                 onOpenPost = { post -> navigate(PostKey(post.id)) },
-                                onOpenComment = { postId, commentId -> navigate(PostKey(postId, commentId)) },
+                                onOpenComment = { postId, commentId, from -> navigate(PostKey(postId, commentId, morphFrom = from)) },
                                 onOpenMedia = { post -> openMedia(post, "feed") },
                                 onOpenSubreddit = openSubreddit,
                                 onOpenUser = openUser,
@@ -349,7 +371,7 @@ fun FilumNavHost(accountName: String?) {
                         Destination {
                             InboxRoute(
                                 onBack = pop,
-                                onOpenComment = { postId, commentId -> navigate(PostKey(postId, commentId)) },
+                                onOpenComment = { postId, commentId, from -> navigate(PostKey(postId, commentId, morphFrom = from)) },
                                 onOpenUser = openUser,
                                 onReply = { message ->
                                     navigate(

@@ -70,7 +70,7 @@ private val dynamicColors = MaterialDynamicColors()
 fun colorSchemeFromSeed(seed: Int, dark: Boolean, base: ColorScheme): ColorScheme {
     val scheme = SchemeTonalSpot(Hct.fromInt(seed), isDark = dark, contrastLevel = 0.0)
     val colors = dynamicColors
-    return base.copy(
+    val themed = base.copy(
         primary = Color(colors.primary().getArgb(scheme)),
         onPrimary = Color(colors.onPrimary().getArgb(scheme)),
         primaryContainer = Color(colors.primaryContainer().getArgb(scheme)),
@@ -120,6 +120,8 @@ fun colorSchemeFromSeed(seed: Int, dark: Boolean, base: ColorScheme): ColorSchem
         onTertiaryFixed = Color(colors.onTertiaryFixed().getArgb(scheme)),
         onTertiaryFixedVariant = Color(colors.onTertiaryFixedVariant().getArgb(scheme)),
     )
+    // Keep a pure-black background black; the image tints the containers on top of it.
+    return if (base.background == Color.Black) themed.toPureBlack() else themed
 }
 
 fun lerp(from: ColorScheme, to: ColorScheme, fraction: Float): ColorScheme = from.copy(
@@ -183,7 +185,7 @@ fun PostImageTheme(media: PostMedia?, enabled: Boolean = true, content: @Composa
     val base = MaterialTheme.colorScheme
     val url = media?.url
     val placeholderSeed = if (media != null && url == null) media.placeholderArgb.toInt() else null
-    if (!enabled || (url == null && placeholderSeed == null)) {
+    if (!enabled || !LocalImageColors.current || (url == null && placeholderSeed == null)) {
         content()
         return
     }

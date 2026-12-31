@@ -1,5 +1,6 @@
 package pt.aguiarvieira.filum.ui.search
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,6 +91,11 @@ fun SearchRoute(
     val userResults = vm.userResults.collectAsLazyPagingItems()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (initialQuery.isBlank()) focus.requestFocus() }
+    // Back first clears what's typed (and its results), then leaves.
+    BackHandler(enabled = vm.query.text.isNotEmpty()) {
+        vm.query.clearText()
+        vm.submit()
+    }
 
     val actions = PostActions(
         onOpen = onOpenPost,

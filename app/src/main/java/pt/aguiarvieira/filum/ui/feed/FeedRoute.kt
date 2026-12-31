@@ -19,6 +19,7 @@ import pt.aguiarvieira.filum.data.ContentFilters
 import pt.aguiarvieira.filum.di.LocalAppContainer
 import pt.aguiarvieira.filum.model.FeedTarget
 import pt.aguiarvieira.filum.model.Post
+import pt.aguiarvieira.filum.data.reddit.SubmitKind
 
 @Composable
 fun FeedRoute(
@@ -32,7 +33,11 @@ fun FeedRoute(
     onBack: (() -> Unit)?,
     onOpenUser: (String) -> Unit = {},
     onEditPost: (Post) -> Unit = {},
-    onSubmit: (() -> Unit)? = null,
+    onSubmit: ((SubmitKind?) -> Unit)? = null,
+    /** Opening a subreddit / profile from a post's label, which flies into the new screen. */
+    onOpenSubredditMorph: ((name: String, morphKey: String) -> Unit)? = null,
+    onOpenUserMorph: ((name: String, morphKey: String) -> Unit)? = null,
+    titleMorphKey: String? = null,
 ) {
     val container = LocalAppContainer.current
     val interactions = container.interactions
@@ -79,8 +84,13 @@ fun FeedRoute(
             onSave = interactions::setPostSaved,
             onMenu = { post -> menuPostId = post.id },
             onOpenUser = onOpenUser,
+            onOpenSubredditMorph = onOpenSubredditMorph?.let { open ->
+                { name: String, key: String -> if (!name.equals(feed.subreddit, ignoreCase = true)) open(name, key) }
+            },
+            onOpenUserMorph = onOpenUserMorph,
         ),
         onSubmit = onSubmit,
+        titleMorphKey = titleMorphKey,
         onOpenDrawer = onOpenDrawer,
         unreadCount = unread,
         onSearch = onSearch,

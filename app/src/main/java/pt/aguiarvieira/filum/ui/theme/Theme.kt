@@ -1,5 +1,8 @@
 package pt.aguiarvieira.filum.ui.theme
 
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.ColorScheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -33,15 +36,18 @@ val FilumTypography = Typography()
 fun FilumTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
+    /** Dark theme on true black (OLED): backgrounds and surfaces go to #000. */
+    pureBlack: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colorScheme = when {
+    val base = when {
         dynamicColor && darkTheme -> dynamicDarkColorScheme(context)
         dynamicColor -> dynamicLightColorScheme(context)
         darkTheme -> FilumDarkColors
         else -> FilumLightColors
     }
+    val colorScheme = if (darkTheme && pureBlack) base.toPureBlack() else base
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         motionScheme = MotionScheme.expressive(),
@@ -50,3 +56,18 @@ fun FilumTheme(
         content = content,
     )
 }
+
+/** True black backgrounds; containers stay a few steps above so cards and sheets still read. */
+fun ColorScheme.toPureBlack(): ColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = surfaceContainerLowest,
+    surfaceContainer = surfaceContainerLow,
+    surfaceContainerHigh = surfaceContainer,
+    surfaceContainerHighest = surfaceContainerHigh,
+)
+
+/** Whether cards take their colours from their images (a setting). */
+val LocalImageColors = staticCompositionLocalOf { true }

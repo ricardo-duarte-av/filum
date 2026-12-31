@@ -1,5 +1,24 @@
 package pt.aguiarvieira.filum.ui.feed
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.vector.ImageVector
+import pt.aguiarvieira.filum.data.reddit.SubmitKind
+import pt.aguiarvieira.filum.ui.common.FeedSkeleton
+import pt.aguiarvieira.filum.ui.motion.LayoutMorph
+import pt.aguiarvieira.filum.ui.motion.LocalLayoutMorph
+import pt.aguiarvieira.filum.ui.motion.sharedText
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -73,7 +92,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -106,8 +124,10 @@ fun FeedScreen(
     onBack: (() -> Unit)? = null,
     /** Shown above the posts (subreddit banner and Join button). */
     header: (@Composable () -> Unit)? = null,
-    /** Logged in: "New post" FAB (into this subreddit when it is one). */
-    onSubmit: (() -> Unit)? = null,
+    /** Logged in: "New post" FAB menu (text / image / link, into this subreddit when it is one). */
+    onSubmit: ((SubmitKind?) -> Unit)? = null,
+    /** Shared key of the label this feed was opened from; it flies into the title. */
+    titleMorphKey: String? = null,
 ) {
     // Single-row bar that hides on scroll down and returns on any scroll up: it's always fully
     // shown at the top of the feed, so pull-to-refresh gets the drag straight away (a collapsing
@@ -120,6 +140,24 @@ fun FeedScreen(
     val gridState = rememberLazyStaggeredGridState()
     val refreshState = rememberPullToRefreshState()
     val scope = rememberCoroutineScope()
+    var fabExpanded by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = fabExpanded) { fabExpanded = false }
+    // Keep the same posts in view when switching layouts, so they can morph into each other.
+    val changeLayout: (FeedLayout) -> Unit = { target ->
+        if (target != layout) {
+            val index = when (layout) {
+                FeedLayout.List -> listState.firstVisibleItemIndex
+                FeedLayout.Card -> cardState.firstVisibleItemIndex
+                FeedLayout.Gallery -> gridState.firstVisibleItemIndex
+            }
+            when (target) {
+                FeedLayout.List -> listState.requestScrollToItem(index)
+                FeedLayout.Card -> cardState.requestScrollToItem(index)
+                FeedLayout.Gallery -> gridState.requestScrollToItem(index)
+            }
+            onLayoutChange(target)
+        }
+    }
     // Tapping the title jumps back to the top of whichever layout is showing, title bar included.
     val scrollToTop: () -> Unit = {
         scope.launch {
@@ -136,15 +174,39 @@ fun FeedScreen(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         floatingActionButton = {
             if (onSubmit != null) {
-                ExtendedFloatingActionButton(
-                    text = { Text("New post") },
-                    icon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
-                    onClick = onSubmit,
-                    // Shrinks to an icon while the title bar is scrolled away.
-                    expanded = scrollBehavior.state.collapsedFraction < 0.5f,
-                    // Grows into the new-post screen (and shrinks back into the button on return).
-                    modifier = Modifier.containerTransform(SharedKeys.SUBMIT_FAB, FloatingActionButtonDefaults.extendedFabShape),
-                )
+                FloatingActionButtonMenu(
+                    expanded = fabExpanded,
+                    button = {
+                        ToggleFloatingActionButton(
+                            checked = fabExpanded,
+                            onCheckedChange = { fabExpanded = it },
+                            // The new-post screen grows out of this button (and shrinks back into it).
+                            modifier = Modifier.containerTransform(SharedKeys.SUBMIT_FAB, RoundedCornerShape(16.dp)),
+                        ) {
+                            val progress = checkedProgress
+                            Icon(
+                                if (progress > 0.5f) Icons.Rounded.Close else Icons.Rounded.Edit,
+                                contentDescription = if (fabExpanded) "Close" else "New post",
+                                modifier = with(ToggleFloatingActionButtonDefaults) { Modifier.animateIcon({ checkedProgress }) },
+                            )
+                        }
+                    },
+                ) {
+                    listOf(
+                        Triple(SubmitKind.Self, Icons.AutoMirrored.Rounded.Notes, "Text"),
+                        Triple(SubmitKind.Image, Icons.Rounded.Image, "Image"),
+                        Triple(SubmitKind.Link, Icons.Rounded.Link, "Link"),
+                    ).forEach { (kind, icon, label) ->
+                        FloatingActionButtonMenuItem(
+                            onClick = {
+                                fabExpanded = false
+                                onSubmit(kind)
+                            },
+                            text = { Text(label) },
+                            icon = { Icon(icon, contentDescription = null) },
+                        )
+                    }
+                }
             }
         },
         topBar = {
@@ -154,7 +216,7 @@ fun FeedScreen(
                         feed.title,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clickable(
+                        modifier = Modifier.sharedText(titleMorphKey).clickable(
                             interactionSource = null,
                             indication = null,
                             onClickLabel = "Scroll to top",
@@ -181,9 +243,9 @@ fun FeedScreen(
                     }
                 },
                 actions = {
-                    FeedLayoutSwitcher(layout, onSelect = onLayoutChange)
+                    // One "view" button (layout + sort) leaves the title room to breathe.
                     IconButton(onClick = { showSort = true }) {
-                        Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = "Sort")
+                        Icon(layout.icon(), contentDescription = "View: ${layout.label()}, sorted by ${sort.label}")
                     }
                     if (onSearch != null) {
                         IconButton(
@@ -201,61 +263,79 @@ fun FeedScreen(
             bottom = padding.calculateBottomPadding() + 16.dp,
         )
         val refresh = posts.loadState.refresh
-        when {
-            refresh is LoadState.Loading && posts.itemCount == 0 ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    LoadingIndicator(Modifier.size(64.dp))
-                }
-            refresh is LoadState.Error && posts.itemCount == 0 ->
-                FeedMessage(
-                    icon = Icons.Rounded.CloudOff,
-                    message = refresh.error.message ?: "Could not load the feed",
-                    actionLabel = "Retry",
-                    onAction = posts::retry,
-                    modifier = Modifier.padding(padding),
-                )
-            refresh is LoadState.NotLoading && posts.itemCount == 0 ->
-                FeedMessage(
-                    icon = Icons.Rounded.Search,
-                    message = "Nothing here yet",
-                    actionLabel = "Refresh",
-                    onAction = posts::refresh,
-                    modifier = Modifier.padding(padding),
-                )
-            else -> PullToRefreshBox(
-                isRefreshing = refresh is LoadState.Loading,
-                onRefresh = posts::refresh,
-                state = refreshState,
-                modifier = Modifier.fillMaxSize(),
-                // Expressive morphing-shape indicator, just below the title bar.
-                indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
-                        state = refreshState,
-                        isRefreshing = refresh is LoadState.Loading,
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding()),
-                    )
-                },
-            ) {
-                AnimatedContent(
-                    targetState = layout,
-                    label = "feed-layout",
-                    transitionSpec = {
-                        (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f)) togetherWith
-                            fadeOut(motion.fastEffectsSpec())
-                    },
-                ) { current ->
+        val stage = when {
+            refresh is LoadState.Loading && posts.itemCount == 0 -> FeedStage.Loading
+            refresh is LoadState.Error && posts.itemCount == 0 -> FeedStage.Error
+            refresh is LoadState.NotLoading && posts.itemCount == 0 -> FeedStage.Empty
+            else -> FeedStage.Ready
+        }
+        Box(Modifier.fillMaxSize()) {
+            // Placeholders morph into the posts that replace them, and posts morph between layouts:
+            // both are shared bounds matched by slot inside this AnimatedContent (see layoutMorph).
+            AnimatedContent(
+                targetState = stage to layout,
+                label = "feed-content",
+                transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
+            ) { (current, currentLayout) ->
+                CompositionLocalProvider(LocalLayoutMorph provides LayoutMorph(this, "feed-${feed.id}")) {
                     when (current) {
-                        FeedLayout.List -> PostListLayout(posts, contentPadding, actions, listState, header)
-                        FeedLayout.Card -> PostCardLayout(posts, contentPadding, actions, cardState, header)
-                        FeedLayout.Gallery -> PostGalleryLayout(posts, contentPadding, actions, gridState, header)
+                        FeedStage.Loading -> FeedSkeleton(currentLayout, contentPadding)
+                        FeedStage.Error -> FeedMessage(
+                            icon = Icons.Rounded.CloudOff,
+                            message = (posts.loadState.refresh as? LoadState.Error)?.error?.message ?: "Could not load the feed",
+                            actionLabel = "Retry",
+                            onAction = posts::retry,
+                            modifier = Modifier.padding(padding),
+                        )
+                        FeedStage.Empty -> FeedMessage(
+                            icon = Icons.Rounded.Search,
+                            message = "Nothing here yet",
+                            actionLabel = "Refresh",
+                            onAction = posts::refresh,
+                            modifier = Modifier.padding(padding),
+                        )
+                        FeedStage.Ready -> PullToRefreshBox(
+                            isRefreshing = refresh is LoadState.Loading,
+                            onRefresh = posts::refresh,
+                            state = refreshState,
+                            modifier = Modifier.fillMaxSize(),
+                            // Expressive morphing-shape indicator, just below the title bar.
+                            indicator = {
+                                PullToRefreshDefaults.LoadingIndicator(
+                                    state = refreshState,
+                                    isRefreshing = refresh is LoadState.Loading,
+                                    modifier = Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding()),
+                                )
+                            },
+                        ) {
+                            when (currentLayout) {
+                                FeedLayout.List -> PostListLayout(posts, contentPadding, actions, listState, header)
+                                FeedLayout.Card -> PostCardLayout(posts, contentPadding, actions, cardState, header)
+                                FeedLayout.Gallery -> PostGalleryLayout(posts, contentPadding, actions, gridState, header)
+                            }
+                        }
                     }
                 }
+            }
+            // Scrim behind the open new-post menu; tapping it closes the menu.
+            AnimatedVisibility(visible = fabExpanded, enter = fadeIn(motion.defaultEffectsSpec()), exit = fadeOut(motion.fastEffectsSpec())) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                        .clickable(interactionSource = null, indication = null, onClickLabel = "Close menu") { fabExpanded = false },
+                )
             }
         }
     }
 
     if (showSort) {
         SortSheet(
+            layout = layout,
+            onLayoutChange = {
+                showSort = false
+                changeLayout(it)
+            },
             current = sort,
             currentTime = time,
             allowBest = feed is FeedTarget.Home,
@@ -313,7 +393,12 @@ private fun FeedMessage(
 
 /** Connected button group (M3 Expressive) acting as a single-choice layout switcher. */
 @Composable
-fun FeedLayoutSwitcher(selected: FeedLayout, onSelect: (FeedLayout) -> Unit, modifier: Modifier = Modifier) {
+fun FeedLayoutSwitcher(
+    selected: FeedLayout,
+    onSelect: (FeedLayout) -> Unit,
+    modifier: Modifier = Modifier,
+    showLabels: Boolean = false,
+) {
     val options = listOf(
         Triple(FeedLayout.List, Icons.AutoMirrored.Rounded.ViewList, "List"),
         Triple(FeedLayout.Card, Icons.Rounded.ViewAgenda, "Cards"),
@@ -333,11 +418,28 @@ fun FeedLayoutSwitcher(selected: FeedLayout, onSelect: (FeedLayout) -> Unit, mod
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                contentPadding = PaddingValues(horizontal = 10.dp),
-                modifier = Modifier.semantics { role = Role.RadioButton },
+                contentPadding = PaddingValues(horizontal = if (showLabels) 16.dp else 10.dp),
+                modifier = Modifier
+                    .then(if (showLabels) Modifier.weight(1f) else Modifier)
+                    .semantics { role = Role.RadioButton },
             ) {
-                Icon(icon, contentDescription = label)
+                Icon(icon, contentDescription = if (showLabels) null else label)
+                if (showLabels) Text("  $label")
             }
         }
     }
+}
+
+private enum class FeedStage { Loading, Error, Empty, Ready }
+
+fun FeedLayout.icon(): ImageVector = when (this) {
+    FeedLayout.List -> Icons.AutoMirrored.Rounded.ViewList
+    FeedLayout.Card -> Icons.Rounded.ViewAgenda
+    FeedLayout.Gallery -> Icons.Rounded.Dashboard
+}
+
+fun FeedLayout.label(): String = when (this) {
+    FeedLayout.List -> "List"
+    FeedLayout.Card -> "Cards"
+    FeedLayout.Gallery -> "Gallery"
 }

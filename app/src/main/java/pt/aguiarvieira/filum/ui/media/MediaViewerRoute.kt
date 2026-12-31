@@ -1,5 +1,6 @@
 package pt.aguiarvieira.filum.ui.media
 
+import pt.aguiarvieira.filum.ui.theme.PostImageTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,14 +26,17 @@ fun MediaViewerRoute(postId: String, index: Int, origin: String?, onBack: () -> 
         }
         return
     }
-    MediaViewerScreen(
-        post = post,
-        initialIndex = index,
-        sharedKey = origin?.let { SharedKeys.postMedia(postId, it) },
-        onBack = onBack,
-        resolve = container.media::resolve,
-        onDownload = { item, i -> MediaActions.download(context, post, item, i) },
-        onShare = { item -> MediaActions.share(context, post.title, MediaActions.shareUrl(item) ?: MediaActions.permalink(post)) },
-        onOpenExternal = { url -> openInCustomTab(context, url) },
-    )
+    // Controls take the image's own colours (already known from the card it came from).
+    PostImageTheme(post.media) {
+        MediaViewerScreen(
+            post = post,
+            initialIndex = index,
+            sharedKey = origin?.let { SharedKeys.postMedia(postId, it) },
+            onBack = onBack,
+            resolve = container.media::resolve,
+            onDownload = { item, i -> MediaActions.download(context, post, item, i) },
+            onShare = { item -> MediaActions.share(context, post.title, MediaActions.shareUrl(item) ?: MediaActions.permalink(post)) },
+            onOpenExternal = { url -> openInCustomTab(context, url) },
+        )
+    }
 }

@@ -88,6 +88,8 @@ fun SubmitRoute(
     onBack: () -> Unit,
     /** Image posts: Reddit doesn't say the new id, so show the profile where it appears. */
     onPostedImage: () -> Unit = onBack,
+    /** Kind picked from the new-post menu (SubmitKind name). */
+    initialKind: String? = null,
 ) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
@@ -96,6 +98,13 @@ fun SubmitRoute(
         SubmitViewModel(subreddit, container.api, container.interactions, container.drafts, context.applicationContext.contentResolver)
     }
     val state by vm.state.collectAsStateWithLifecycle()
+    var kindApplied by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!kindApplied) {
+            SubmitKind.entries.firstOrNull { it.name == initialKind }?.let(vm::setKind)
+            kindApplied = true
+        }
+    }
     LaunchedEffect(state.createdPostId) { state.createdPostId?.let(onPosted) }
     LaunchedEffect(state.postedImage) {
         if (state.postedImage) {

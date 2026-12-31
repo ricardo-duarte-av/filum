@@ -1,5 +1,7 @@
 package pt.aguiarvieira.filum.ui.actions
 
+import pt.aguiarvieira.filum.ui.theme.ImageSeeds
+import pt.aguiarvieira.filum.ui.theme.PostImageTheme
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -48,6 +50,22 @@ fun PostMenu(
     /** After a successful delete (the post screen closes itself). */
     onDeleted: () -> Unit = {},
     isHidden: Boolean = false,
+) {
+    // The sheet and its dialogs wear the post's image colours, like its card.
+    PostImageTheme(post.media, enabled = !(post.isNsfw || post.isSpoiler) || post.media?.url?.let { ImageSeeds.cached(it) } != null) {
+        PostMenuContent(post, username, onDismiss, onEdit, onOpenSubreddit, onDeleted, isHidden)
+    }
+}
+
+@Composable
+private fun PostMenuContent(
+    post: Post,
+    username: String?,
+    onDismiss: () -> Unit,
+    onEdit: (Post) -> Unit,
+    onOpenSubreddit: ((String) -> Unit)?,
+    onDeleted: () -> Unit,
+    isHidden: Boolean,
 ) {
     val container = LocalAppContainer.current
     val context = LocalContext.current

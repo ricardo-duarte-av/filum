@@ -1,5 +1,12 @@
 package pt.aguiarvieira.filum
 
+import androidx.compose.runtime.LaunchedEffect
+import pt.aguiarvieira.filum.ui.theme.LocalImageColors
+import pt.aguiarvieira.filum.data.ThemeMode
+import pt.aguiarvieira.filum.data.Appearance
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.isSystemInDarkTheme
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -24,8 +31,24 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
-            CompositionLocalProvider(LocalAppContainer provides container) {
-                FilumTheme {
+            val appearance by container.settings.appearance.collectAsStateWithLifecycle(initialValue = Appearance())
+            val dark = when (appearance.themeMode) {
+                ThemeMode.System -> isSystemInDarkTheme()
+                ThemeMode.Light -> false
+                ThemeMode.Dark -> true
+            }
+            // Status / navigation bar icons follow the app's theme, which may differ from the system's.
+            LaunchedEffect(dark) {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            CompositionLocalProvider(
+                LocalAppContainer provides container,
+                LocalImageColors provides appearance.imageColors,
+            ) {
+                FilumTheme(darkTheme = dark, dynamicColor = appearance.dynamicColor, pureBlack = appearance.pureBlack) {
                     FilumRoot()
                 }
             }
