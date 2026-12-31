@@ -35,7 +35,17 @@ object SharedKeys {
     fun postContainer(postId: String) = "post-container-$postId"
     /** [origin] tells apart the same post's media in a feed and in its detail screen. */
     fun postMedia(postId: String, origin: String) = "post-media-$origin-$postId"
+    /** Buttons that grow into the screen they open. */
+    const val SUBMIT_FAB = "fab-submit"
+    const val MESSAGE_FAB = "fab-message"
+    fun replyFab(postId: String) = "fab-reply-$postId"
+    fun searchButton(scope: String?) = "search-button-${scope.orEmpty()}"
 }
+
+/** The destination side of a button -> screen container transform; no-op when [key] is null. */
+@Composable
+fun Modifier.morphTarget(key: String?): Modifier =
+    if (key == null) this else containerTransform(key, androidx.compose.ui.graphics.RectangleShape)
 
 /**
  * Material container transform: the element's bounds morph into the matching element on the next

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import pt.aguiarvieira.filum.ui.motion.SharedKeys
 import pt.aguiarvieira.filum.ui.theme.ImageSeeds
 import pt.aguiarvieira.filum.ui.theme.PostImageTheme
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +97,7 @@ fun PostRoute(
                     targetFullname = post.fullname,
                     contextAuthor = post.author,
                     contextText = (post.body ?: post.title).take(CONTEXT_EXCERPT),
+                    morphFrom = SharedKeys.replyFab(post.id),
                 )
             } else {
                 ComposeKey(

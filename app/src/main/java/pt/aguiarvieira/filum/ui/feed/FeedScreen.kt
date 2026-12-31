@@ -36,6 +36,10 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.foundation.shape.CircleShape
+import pt.aguiarvieira.filum.ui.motion.SharedKeys
+import pt.aguiarvieira.filum.ui.motion.containerTransform
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -55,6 +59,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -110,6 +118,19 @@ fun FeedScreen(
     val listState = rememberLazyListState()
     val cardState = rememberLazyListState()
     val gridState = rememberLazyStaggeredGridState()
+    val refreshState = rememberPullToRefreshState()
+    val scope = rememberCoroutineScope()
+    // Tapping the title jumps back to the top of whichever layout is showing, title bar included.
+    val scrollToTop: () -> Unit = {
+        scope.launch {
+            scrollBehavior.state.heightOffset = 0f
+            when (layout) {
+                FeedLayout.List -> listState.animateScrollToItem(0)
+                FeedLayout.Card -> cardState.animateScrollToItem(0)
+                FeedLayout.Gallery -> gridState.animateScrollToItem(0)
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -121,12 +142,26 @@ fun FeedScreen(
                     onClick = onSubmit,
                     // Shrinks to an icon while the title bar is scrolled away.
                     expanded = scrollBehavior.state.collapsedFraction < 0.5f,
+                    // Grows into the new-post screen (and shrinks back into the button on return).
+                    modifier = Modifier.containerTransform(SharedKeys.SUBMIT_FAB, FloatingActionButtonDefaults.extendedFabShape),
                 )
             }
         },
         topBar = {
             TopAppBar(
-                title = { Text(feed.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Text(
+                        feed.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable(
+                            interactionSource = null,
+                            indication = null,
+                            onClickLabel = "Scroll to top",
+                            onClick = scrollToTop,
+                        ),
+                    )
+                },
                 subtitle = {
                     Text(if (sort.hasTimeRange) "${sort.label} · ${(time ?: TimeRange.Day).label}" else sort.label)
                 },
@@ -151,7 +186,10 @@ fun FeedScreen(
                         Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = "Sort")
                     }
                     if (onSearch != null) {
-                        IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
+                        IconButton(
+                            onClick = onSearch,
+                            modifier = Modifier.containerTransform(SharedKeys.searchButton(feed.id), CircleShape),
+                        ) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -187,7 +225,16 @@ fun FeedScreen(
             else -> PullToRefreshBox(
                 isRefreshing = refresh is LoadState.Loading,
                 onRefresh = posts::refresh,
+                state = refreshState,
                 modifier = Modifier.fillMaxSize(),
+                // Expressive morphing-shape indicator, just below the title bar.
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = refreshState,
+                        isRefreshing = refresh is LoadState.Loading,
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding()),
+                    )
+                },
             ) {
                 AnimatedContent(
                     targetState = layout,

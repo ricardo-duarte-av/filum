@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material3.Card
@@ -214,7 +215,11 @@ fun PostDetailScreen(
             HorizontalFloatingToolbar(
                 expanded = true,
                 floatingActionButton = {
-                    FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onReply) {
+                    FloatingToolbarDefaults.VibrantFloatingActionButton(
+                        onClick = onReply,
+                        // Grows into the reply composer.
+                        modifier = Modifier.containerTransform(SharedKeys.replyFab(post.id), FloatingActionButtonDefaults.shape),
+                    ) {
                         Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = "Reply to post")
                     }
                 },

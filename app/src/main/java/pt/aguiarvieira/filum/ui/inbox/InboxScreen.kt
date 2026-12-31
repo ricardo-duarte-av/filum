@@ -20,6 +20,9 @@ import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import pt.aguiarvieira.filum.ui.motion.SharedKeys
+import pt.aguiarvieira.filum.ui.motion.containerTransform
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,6 +92,7 @@ fun InboxRoute(
                 text = { Text("New message") },
                 icon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                 onClick = onNewMessage,
+                modifier = Modifier.containerTransform(SharedKeys.MESSAGE_FAB, FloatingActionButtonDefaults.extendedFabShape),
             )
         },
     ) { padding ->

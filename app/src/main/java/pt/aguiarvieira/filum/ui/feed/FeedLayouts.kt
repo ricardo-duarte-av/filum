@@ -54,7 +54,7 @@ fun PostListLayout(
         header?.let { item(key = "header", contentType = "header") { it() } }
         items(count = posts.itemCount, key = posts.itemKey { it.id }, contentType = { "post" }) { index ->
             val post = posts[index]?.let(actions.current) ?: return@items
-            PostListRow(post, actions)
+            PostListRow(post, actions, Modifier.animateItem())
         }
         item(key = "footer", contentType = "footer") { PagingFooter(posts) }
     }
@@ -62,8 +62,10 @@ fun PostListLayout(
 
 /** One compact row of the List layout (also used by search results and profiles). */
 @Composable
-fun PostListRow(post: Post, actions: PostActions) {
+fun PostListRow(post: Post, actions: PostActions, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.medium
+    // One root so lazy lists can animate the row (and its divider) in, out and around.
+    Column(modifier) {
     Surface(
         shape = shape,
         modifier = Modifier
@@ -98,6 +100,7 @@ fun PostListRow(post: Post, actions: PostActions) {
         }
     }
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    }
 }
 
 /** Full-width elevated cards with large media. */
@@ -125,6 +128,7 @@ fun PostCardLayout(
                     // A step up from the default so the image's tint reads on the card itself.
                     colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                     modifier = Modifier
+                        .animateItem()
                         .padding(horizontal = 12.dp)
                         .fillMaxWidth()
                         .containerTransform(SharedKeys.postContainer(post.id), shape)
@@ -191,6 +195,7 @@ fun PostGalleryLayout(
                     shape = shape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier
+                        .animateItem()
                         .containerTransform(SharedKeys.postContainer(post.id), shape)
                         .clip(shape)
                         .postClicks(post, actions),

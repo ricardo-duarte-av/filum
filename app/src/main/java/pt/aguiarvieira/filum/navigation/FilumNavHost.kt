@@ -58,6 +58,8 @@ import pt.aguiarvieira.filum.ui.markdown.LocalRedditLinkHandler
 import pt.aguiarvieira.filum.ui.markdown.RedditLink
 import pt.aguiarvieira.filum.ui.markdown.openInCustomTab
 import pt.aguiarvieira.filum.ui.motion.ContainerTransformDestination
+import pt.aguiarvieira.filum.ui.motion.SharedKeys
+import pt.aguiarvieira.filum.ui.motion.morphTarget
 import pt.aguiarvieira.filum.ui.motion.Destination
 import pt.aguiarvieira.filum.ui.motion.LocalSharedTransitionScope
 import pt.aguiarvieira.filum.ui.post.PostRoute
@@ -251,11 +253,11 @@ fun FilumNavHost(accountName: String?) {
                                 onOpenMedia = { post -> openMedia(post, "feed") },
                                 onOpenSubreddit = openSubreddit,
                                 onOpenDrawer = if (isRoot) ({ scope.launch { drawerState.open() } }) else null,
-                                onSearch = { navigate(SearchKey(subreddit = (target as? FeedTarget.Subreddit)?.name)) },
+                                onSearch = { navigate(SearchKey(subreddit = (target as? FeedTarget.Subreddit)?.name, morphFrom = SharedKeys.searchButton(target.id))) },
                                 onBack = if (isRoot) null else pop,
                                 onOpenUser = openUser,
                                 onEditPost = editPost,
-                                onSubmit = if (accountName != null) ({ navigate(SubmitKey((target as? FeedTarget.Subreddit)?.name?.takeIf { '+' !in it })) }) else null,
+                                onSubmit = if (accountName != null) ({ navigate(SubmitKey((target as? FeedTarget.Subreddit)?.name?.takeIf { '+' !in it }, morphFrom = SharedKeys.SUBMIT_FAB)) }) else null,
                             )
                         }
                     }
@@ -289,11 +291,15 @@ fun FilumNavHost(accountName: String?) {
                     entry<ClientSetupKey> {
                         Destination { ClientSetupRoute(onDone = pop, onBack = pop) }
                     }
-                    entry<ComposeKey> { key ->
-                        Destination { ComposerRoute(key = key, onDone = pop, onBack = pop) }
+                    entry<ComposeKey>(
+                        metadata = { k: ComposeKey -> if (k.morphFrom != null) ContainerTransformDestination.metadata else emptyMap() },
+                    ) { key ->
+                        Destination { Morph(key.morphFrom) { ComposerRoute(key = key, onDone = pop, onBack = pop) } }
                     }
-                    entry<SubmitKey> { key ->
-                        Destination {
+                    entry<SubmitKey>(
+                        metadata = { k: SubmitKey -> if (k.morphFrom != null) ContainerTransformDestination.metadata else emptyMap() },
+                    ) { key ->
+                        Destination { Morph(key.morphFrom) {
                             SubmitRoute(
                                 subreddit = key.subreddit,
                                 onPosted = { postId ->
@@ -307,10 +313,12 @@ fun FilumNavHost(accountName: String?) {
                                     accountName?.let { navigate(UserKey(it)) }
                                 },
                             )
-                        }
+                        } }
                     }
-                    entry<SearchKey> { key ->
-                        Destination {
+                    entry<SearchKey>(
+                        metadata = { k: SearchKey -> if (k.morphFrom != null) ContainerTransformDestination.metadata else emptyMap() },
+                    ) { key ->
+                        Destination { Morph(key.morphFrom) {
                             SearchRoute(
                                 initialQuery = key.query,
                                 subreddit = key.subreddit,
@@ -320,7 +328,7 @@ fun FilumNavHost(accountName: String?) {
                                 onOpenSubreddit = openSubreddit,
                                 onOpenUser = openUser,
                             )
-                        }
+                        } }
                     }
                     entry<UserKey> { key ->
                         Destination {
@@ -354,12 +362,14 @@ fun FilumNavHost(accountName: String?) {
                                         ),
                                     )
                                 },
-                                onNewMessage = { navigate(NewMessageKey()) },
+                                onNewMessage = { navigate(NewMessageKey(morphFrom = SharedKeys.MESSAGE_FAB)) },
                             )
                         }
                     }
-                    entry<NewMessageKey> { key ->
-                        Destination { NewMessageRoute(to = key.to, subject = key.subject, onDone = pop, onBack = pop) }
+                    entry<NewMessageKey>(
+                        metadata = { k: NewMessageKey -> if (k.morphFrom != null) ContainerTransformDestination.metadata else emptyMap() },
+                    ) { key ->
+                        Destination { Morph(key.morphFrom) { NewMessageRoute(to = key.to, subject = key.subject, onDone = pop, onBack = pop) } }
                     }
                 },
             )
@@ -378,4 +388,10 @@ fun FilumNavHost(accountName: String?) {
     }
     }
     }
+}
+
+/** Destination side of a button -> screen container transform (no-op without a source). */
+@Composable
+private fun Morph(from: String?, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().morphTarget(from)) { content() }
 }

@@ -40,17 +40,19 @@ data class ComposeKey(
     val contextAuthor: String? = null,
     val contextText: String? = null,
     val parentDepth: Int = -1,
+    /** Shared key of the button this screen grows out of (container transform), if any. */
+    val morphFrom: String? = null,
 ) : NavKey {
     val draftKey: String get() = "$mode:$targetFullname"
 }
 
 /** New post, optionally into [subreddit]. */
 @Serializable
-data class SubmitKey(val subreddit: String? = null) : NavKey
+data class SubmitKey(val subreddit: String? = null, val morphFrom: String? = null) : NavKey
 
 /** Search posts (optionally only in [subreddit]), communities and users. */
 @Serializable
-data class SearchKey(val query: String = "", val subreddit: String? = null) : NavKey
+data class SearchKey(val query: String = "", val subreddit: String? = null, val morphFrom: String? = null) : NavKey
 
 /** A user's profile; [tab] picks the initial tab. */
 @Serializable
@@ -61,4 +63,4 @@ data object InboxKey : NavKey
 
 /** New private message, optionally pre-addressed. */
 @Serializable
-data class NewMessageKey(val to: String? = null, val subject: String? = null) : NavKey
+data class NewMessageKey(val to: String? = null, val subject: String? = null, val morphFrom: String? = null) : NavKey

@@ -155,7 +155,7 @@ fun SearchRoute(
                     SortChips(sort, time, vm::setSort, vm::setTime)
                     PagedList(postResults, empty = "No posts match \"$submitted\"") {
                         items(postResults.itemCount, key = postResults.itemKey { it.id }) { i ->
-                            postResults[i]?.let { PostListRow(actions.current(it), actions) }
+                            postResults[i]?.let { PostListRow(actions.current(it), actions, Modifier.animateItem()) }
                         }
                     }
                 }
