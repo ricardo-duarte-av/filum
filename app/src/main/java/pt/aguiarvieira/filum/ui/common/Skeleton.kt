@@ -61,7 +61,8 @@ private fun ShimmerHost(content: @Composable () -> Unit) {
 /** A placeholder block: tonal surface with a soft highlight sweeping across it. */
 @Composable
 fun SkeletonBlock(modifier: Modifier = Modifier, shape: RoundedCornerShape = RoundedCornerShape(8.dp)) {
-    val base = MaterialTheme.colorScheme.surfaceContainerHighest
+    // A tint of the text colour reads on any container (cards, rows, dark or light).
+    val base = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
     val highlight = MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.7f)
     val phase = LocalShimmer.current
     Box(
