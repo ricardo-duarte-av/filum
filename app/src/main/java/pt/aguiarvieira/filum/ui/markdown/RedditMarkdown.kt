@@ -3,7 +3,25 @@ package pt.aguiarvieira.filum.ui.markdown
 import android.content.Context
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import pt.aguiarvieira.filum.model.InlineMedia
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -43,6 +61,67 @@ fun RedditMarkdown(
     markdown: String,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyMedium,
+    media: Map<String, InlineMedia> = emptyMap(),
+) {
+    val segments = remember(markdown, media) { MarkdownSegments.split(markdown, media) }
+    val single = segments.singleOrNull() as? MarkdownSegment.Text
+    if (single != null) {
+        MarkdownText(single.markdown, modifier, style)
+        return
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        segments.forEach { segment ->
+            when (segment) {
+                is MarkdownSegment.Text -> MarkdownText(segment.markdown, Modifier, style)
+                is MarkdownSegment.Media -> InlineMediaImage(segment.media, segment.alt)
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineMediaImage(media: InlineMedia, alt: String) {
+    val context = LocalContext.current
+    var failed by remember(media.url) { mutableStateOf(false) }
+    if (failed) {
+        Surface(
+            onClick = { openInCustomTab(context, media.url) },
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.primary,
+        ) {
+            Text(
+                if (media.isAnimated) "GIF unavailable · open" else "Image unavailable · open",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+        return
+    }
+    val sizing = when {
+        media.isEmote -> Modifier.size(32.dp)
+        else -> Modifier
+            .widthIn(max = 300.dp)
+            .heightIn(max = 360.dp)
+            .then(media.aspectRatio?.let { Modifier.aspectRatio(it) } ?: Modifier.heightIn(min = 96.dp))
+    }
+    AsyncImage(
+        model = ImageRequest.Builder(context).data(media.url).crossfade(true).build(),
+        contentDescription = alt.takeIf { it.isNotBlank() && it != "gif" && it != "img" } ?: if (media.isAnimated) "GIF" else "Image",
+        contentScale = ContentScale.Fit,
+        alignment = Alignment.CenterStart,
+        onError = { failed = true },
+        modifier = sizing
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    )
+}
+
+@Composable
+private fun MarkdownText(
+    markdown: String,
+    modifier: Modifier,
+    style: TextStyle,
 ) {
     val context = LocalContext.current
     val onRedditLink = LocalRedditLinkHandler.current

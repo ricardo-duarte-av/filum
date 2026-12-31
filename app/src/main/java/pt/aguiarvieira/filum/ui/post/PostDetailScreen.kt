@@ -224,7 +224,7 @@ private fun PostHeader(post: Post, onOpenSubreddit: ((String) -> Unit)?) {
         post.media?.let {
             MediaPreview(it, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large))
         }
-        post.body?.let { RedditMarkdown(it, style = MaterialTheme.typography.bodyLarge) }
+        post.body?.let { RedditMarkdown(it, style = MaterialTheme.typography.bodyLarge, media = post.bodyMedia) }
         PostStats(post)
     }
 }

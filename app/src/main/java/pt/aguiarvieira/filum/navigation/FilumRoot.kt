@@ -7,6 +7,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.aguiarvieira.filum.di.LocalAppContainer
 import pt.aguiarvieira.filum.ui.setup.ClientSetupRoute
@@ -32,7 +33,9 @@ fun FilumRoot() {
         when (current) {
             RootState.Loading -> Unit
             RootState.NeedsClient -> ClientSetupRoute()
-            RootState.Ready -> FilumNavHost(accountName = state?.username)
+            // Keyed by account: logging in/out starts a fresh back stack, so feeds (and their
+            // ViewModels/pagers) are reloaded with the new token instead of serving stale pages.
+            RootState.Ready -> key(state?.username) { FilumNavHost(accountName = state?.username) }
         }
     }
 }

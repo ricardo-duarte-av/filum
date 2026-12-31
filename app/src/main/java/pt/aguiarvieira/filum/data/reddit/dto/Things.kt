@@ -148,6 +148,7 @@ data class CommentDto(
     @SerialName("score_hidden") val scoreHidden: Boolean = false,
     val stickied: Boolean = false,
     @SerialName("parent_id") val parentId: String = "",
+    @SerialName("media_metadata") val mediaMetadata: Map<String, MediaMetadataDto>? = null,
 )
 
 /** "more": collapsed children, loaded via /api/morechildren (or a "continue thread" when count == 0). */

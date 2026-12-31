@@ -27,6 +27,8 @@ data class Post(
     val isSaved: Boolean = false,
     /** Sort the author/mods suggest for the comments (Reddit's `suggested_sort`). */
     val suggestedCommentSort: String? = null,
+    /** Media referenced from [body]. */
+    val bodyMedia: Map<String, InlineMedia> = emptyMap(),
 )
 
 enum class Vote(val dir: Int) { Up(1), None(0), Down(-1) }

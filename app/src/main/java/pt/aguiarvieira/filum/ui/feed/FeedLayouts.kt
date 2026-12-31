@@ -61,7 +61,7 @@ fun PostListLayout(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        PostMetaLine(post, showAuthor = false, onOpenSubreddit = actions.onOpenSubreddit)
+                        PostMetaLine(post, onOpenSubreddit = actions.onOpenSubreddit)
                         Text(
                             post.title,
                             style = MaterialTheme.typography.titleMedium,

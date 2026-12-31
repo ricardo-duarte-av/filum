@@ -97,7 +97,7 @@ fun CommentItem(
                 enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
                 exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
-                RedditMarkdown(comment.body)
+                RedditMarkdown(comment.body, media = comment.media)
             }
         }
     }

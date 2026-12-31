@@ -87,7 +87,7 @@ fun PostMetaLine(
         )
         Text(
             text = buildString {
-                if (showAuthor) append("u/").append(post.author).append(" · ")
+                if (showAuthor) append("by u/").append(post.author).append(" · ")
                 append(post.ageLabel)
             },
             style = style,

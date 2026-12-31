@@ -23,7 +23,7 @@ fun FeedRoute(
     onBack: (() -> Unit)?,
 ) {
     val container = LocalAppContainer.current
-    val vm = viewModel(key = "feed:${feed.id}") { FeedViewModel(feed, container.posts, container.settings) }
+    val vm = viewModel(key = "feed:${feed.id}:${accountName.orEmpty()}") { FeedViewModel(feed, container.posts, container.settings) }
     val posts = vm.posts.collectAsLazyPagingItems()
     val sort by vm.sort.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()

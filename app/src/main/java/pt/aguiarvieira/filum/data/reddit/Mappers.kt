@@ -6,9 +6,11 @@ import pt.aguiarvieira.filum.data.reddit.dto.CommentDto
 import pt.aguiarvieira.filum.data.reddit.dto.Kinds
 import pt.aguiarvieira.filum.data.reddit.dto.LinkDto
 import pt.aguiarvieira.filum.data.reddit.dto.Listing
+import pt.aguiarvieira.filum.data.reddit.dto.MediaMetadataDto
 import pt.aguiarvieira.filum.data.reddit.dto.MoreDto
 import pt.aguiarvieira.filum.data.reddit.dto.Thing
 import pt.aguiarvieira.filum.model.CommentNode
+import pt.aguiarvieira.filum.model.InlineMedia
 import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.model.PostMedia
 import pt.aguiarvieira.filum.model.Vote
@@ -108,7 +110,23 @@ fun LinkDto.toPost(nowEpochSec: Long): Post = Post(
     vote = likes.toVote(),
     isSaved = saved,
     suggestedCommentSort = suggestedSort?.takeIf { it.isNotBlank() },
+    bodyMedia = if (selftext.isNotBlank()) mediaMetadata.toInlineMedia() else emptyMap(),
 )
+
+/** Valid `media_metadata` entries, as embeddable media (animated ones prefer the GIF rendition). */
+internal fun Map<String, MediaMetadataDto>?.toInlineMedia(): Map<String, InlineMedia> =
+    orEmpty().mapNotNull { (key, meta) ->
+        if (meta.status != null && meta.status != "valid") return@mapNotNull null
+        val source = meta.s ?: return@mapNotNull null
+        val url = source.gif ?: source.u ?: meta.p.lastOrNull()?.u ?: return@mapNotNull null
+        key to InlineMedia(
+            url = url,
+            width = source.x,
+            height = source.y,
+            isAnimated = source.gif != null || meta.e == "AnimatedImage",
+            isEmote = key.startsWith("emote|"),
+        )
+    }.toMap()
 
 data class FeedPage(val posts: List<Post>, val after: String?)
 
@@ -157,6 +175,7 @@ private fun CommentDto.toNode(json: Json, nowEpochSec: Long): CommentNode.Item {
         flair = authorFlairText?.takeIf { it.isNotBlank() },
         vote = likes.toVote(),
         isStickied = stickied,
+        media = mediaMetadata.toInlineMedia(),
         replies = repliesListing?.toCommentTree(json, nowEpochSec).orEmpty(),
     )
 }
