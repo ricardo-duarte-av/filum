@@ -14,7 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import pt.aguiarvieira.filum.di.LocalAppContainer
 
 @Composable
-fun PostRoute(postId: String, onBack: () -> Unit) {
+fun PostRoute(postId: String, onBack: () -> Unit, onOpenSubreddit: (String) -> Unit = {}) {
     val container = LocalAppContainer.current
     val vm = viewModel(key = "post:$postId") { PostViewModel(postId, container.posts) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -28,6 +28,7 @@ fun PostRoute(postId: String, onBack: () -> Unit) {
             error = state.error,
             onRetry = vm::load,
             onBack = onBack,
+            onOpenSubreddit = onOpenSubreddit,
         )
     }
 }

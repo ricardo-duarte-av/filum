@@ -43,6 +43,7 @@ object SamplePosts {
             title = "The Pillars of Creation in mid-infrared",
             score = 9_870, commentCount = 301, ageLabel = "1d", domain = "i.redd.it",
             media = PostMedia(aspectRatio = 1f, placeholderArgb = 0xFF3A3F7A),
+            isSpoiler = true,
         ),
         Post(
             id = "s7", subreddit = "AskReddit", author = "curious_cat",

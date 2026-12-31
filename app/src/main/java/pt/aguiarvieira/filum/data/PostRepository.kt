@@ -29,8 +29,9 @@ class PostRepository(
         sort: FeedSort = FeedSort.Best,
         time: TimeRange? = null,
         after: String? = null,
+        limit: Int = 25,
     ): FeedPage {
-        val page = api.feed(subreddit, sort, time, after).toFeedPage(json, nowEpochSec())
+        val page = api.feed(subreddit, sort, time, after, limit).toFeedPage(json, nowEpochSec())
         page.posts.forEach { cache[it.id] = it }
         return page
     }

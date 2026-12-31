@@ -53,6 +53,7 @@ fun PostDetailScreen(
     comments: List<CommentNode>? = null,
     error: String? = null,
     onRetry: () -> Unit = {},
+    onOpenSubreddit: ((String) -> Unit)? = null,
 ) {
     Scaffold(
         // The whole screen is the far end of the card's container transform.
@@ -80,7 +81,7 @@ fun PostDetailScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        PostMetaLine(post)
+                        PostMetaLine(post, onOpenSubreddit = onOpenSubreddit)
                         Text(post.title, style = MaterialTheme.typography.headlineSmallEmphasized)
                         post.media?.let {
                             MediaPreview(it, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large))

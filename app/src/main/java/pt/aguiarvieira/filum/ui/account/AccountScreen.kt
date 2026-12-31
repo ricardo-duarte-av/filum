@@ -29,6 +29,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.rounded.VisibilityOff
+import pt.aguiarvieira.filum.data.ContentFilters
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.toShape
@@ -51,6 +54,7 @@ fun AccountRoute(onBack: () -> Unit, onChangeClient: () -> Unit) {
     val scope = rememberCoroutineScope()
     val state by container.auth.state.collectAsStateWithLifecycle(initialValue = null)
     val rateLimit by container.http.rateLimit.collectAsStateWithLifecycle()
+    val filters by container.settings.contentFilters.collectAsStateWithLifecycle(initialValue = ContentFilters())
 
     AccountScreen(
         username = state?.username,
@@ -72,6 +76,9 @@ fun AccountRoute(onBack: () -> Unit, onChangeClient: () -> Unit) {
             }
         },
         onLogout = { scope.launch { container.auth.logout() } },
+        filters = filters,
+        onBlurNsfwChange = { scope.launch { container.settings.setBlurNsfw(it) } },
+        onBlurSpoilersChange = { scope.launch { container.settings.setBlurSpoilers(it) } },
     )
 }
 
@@ -85,6 +92,9 @@ fun AccountScreen(
     onLogout: () -> Unit,
     onChangeClient: () -> Unit,
     modifier: Modifier = Modifier,
+    filters: ContentFilters = ContentFilters(),
+    onBlurNsfwChange: (Boolean) -> Unit = {},
+    onBlurSpoilersChange: (Boolean) -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -163,6 +173,23 @@ fun AccountScreen(
                 },
                 leadingContent = { Icon(Icons.Rounded.Speed, contentDescription = null) },
             ) { Text("API requests") }
+            Text(
+                "Content",
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 24.dp, top = 16.dp),
+            )
+            ListItem(
+                onClick = { onBlurNsfwChange(!filters.blurNsfw) },
+                supportingContent = { Text("Tap a blurred image to reveal it") },
+                leadingContent = { Icon(Icons.Rounded.VisibilityOff, contentDescription = null) },
+                trailingContent = { Switch(checked = filters.blurNsfw, onCheckedChange = onBlurNsfwChange) },
+            ) { Text("Blur NSFW media") }
+            ListItem(
+                onClick = { onBlurSpoilersChange(!filters.blurSpoilers) },
+                leadingContent = { Icon(Icons.Rounded.VisibilityOff, contentDescription = null) },
+                trailingContent = { Switch(checked = filters.blurSpoilers, onCheckedChange = onBlurSpoilersChange) },
+            ) { Text("Blur spoilers") }
         }
     }
 }

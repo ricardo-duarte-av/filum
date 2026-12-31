@@ -10,7 +10,7 @@ fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
 
 val keystoreFile = env("FILUM_KEYSTORE_FILE")
 val ciVersionCode = env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-val ciVersionName = env("GITHUB_REF_NAME")
+val ciVersionName = env("FILUM_VERSION_NAME") ?: env("GITHUB_REF_NAME")
     ?.takeIf { env("GITHUB_REF_TYPE") == "tag" }
     ?.removePrefix("v")
     ?: "0.1.0-dev"
@@ -132,6 +132,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.browser)
+    implementation(libs.androidx.paging.compose)
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
@@ -139,6 +140,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.androidx.paging.testing)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.robolectric)
     testImplementation(platform(libs.compose.bom))

@@ -1,0 +1,100 @@
+name: Nightly
+
+# Signed release APK published every night to a rolling "nightly" pre-release,
+# only when main has moved since the previous nightly.
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Publish even if nothing changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Anything new since the last nightly?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force || 'false' }}
+        run: |
+          head=$(git rev-parse HEAD)
+          last=$(git rev-parse -q --verify "refs/tags/nightly^{commit}" || true)
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          if [ "$head" = "$last" ] && [ "$FORCE" != "true" ]; then
+            echo "No new commits since the last nightly ($last)."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "notes<<NOTES_EOF"
+              if [ -n "$last" ]; then git log --no-merges --pretty='- %s (%h)' "$last..$head"; else git log --no-merges -20 --pretty='- %s (%h)'; fi
+              echo "NOTES_EOF"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v6
+        if: steps.check.outputs.build == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+        if: steps.check.outputs.build == 'true'
+        with:
+          cache-read-only: true
+
+      - name: Restore release keystore
+        if: steps.check.outputs.build == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FILUM_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/filum-release.p12"
+          echo "FILUM_KEYSTORE_FILE=$RUNNER_TEMP/filum-release.p12" >> "$GITHUB_ENV"
+
+      - name: Assemble signed release
+        if: steps.check.outputs.build == 'true'
+        env:
+          FILUM_KEYSTORE_PASSWORD: ${{ secrets.FILUM_KEYSTORE_PASSWORD }}
+          FILUM_KEY_ALIAS: ${{ secrets.FILUM_KEY_ALIAS }}
+          FILUM_VERSION_NAME: nightly-${{ steps.check.outputs.date }}-${{ steps.check.outputs.short }}
+        run: |
+          ./gradlew --stacktrace assembleRelease
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk "out/filum-nightly-${{ steps.check.outputs.date }}-${{ steps.check.outputs.short }}.apk"
+
+      - name: Publish rolling nightly release
+        if: steps.check.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.check.outputs.head }}
+          TITLE: Nightly ${{ steps.check.outputs.date }} (${{ steps.check.outputs.short }})
+          NOTES: ${{ steps.check.outputs.notes }}
+        run: |
+          gh release delete nightly --cleanup-tag --yes 2>/dev/null || true
+          git push origin ":refs/tags/nightly" 2>/dev/null || true
+          printf 'Automated signed build of `main` at %s.\n\n## Changes\n%s\n' "$HEAD_SHA" "$NOTES" > notes.md
+          gh release create nightly out/*.apk \
+            --target "$HEAD_SHA" \
+            --prerelease \
+            --title "$TITLE" \
+            --notes-file notes.md

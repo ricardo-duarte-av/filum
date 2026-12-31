@@ -8,6 +8,7 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.UserAgent
 import pt.aguiarvieira.filum.BuildConfig
 import pt.aguiarvieira.filum.data.PostRepository
+import pt.aguiarvieira.filum.data.SettingsRepository
 import pt.aguiarvieira.filum.data.reddit.RedditApi
 import pt.aguiarvieira.filum.data.reddit.RedditHttp
 import pt.aguiarvieira.filum.data.reddit.RedditJson
@@ -39,6 +40,7 @@ class AppContainer(context: Context) {
     val http = RedditHttp(auth = auth, json = json, userAgent = userAgent, engine = engine)
     val api = RedditApi(http, json)
     val posts = PostRepository(api, json)
+    val settings = SettingsRepository(context)
 }
 
 val LocalAppContainer = staticCompositionLocalOf<AppContainer> {

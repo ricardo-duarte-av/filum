@@ -25,6 +25,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.model.PostMedia
@@ -36,22 +48,76 @@ fun formatCount(n: Int): String = when {
     else -> n.toString()
 }
 
-/** "r/sub · u/author · 4h" line. */
+/** Callbacks shared by every feed layout. [obscureLabel] returns "NSFW"/"Spoiler" while hidden. */
+@Immutable
+data class PostActions(
+    val onOpen: (Post) -> Unit = {},
+    val onOpenSubreddit: (String) -> Unit = {},
+    val obscureLabel: (Post) -> String? = { null },
+    val onReveal: (Post) -> Unit = {},
+)
+
+/** "r/sub · u/author · 4h" line, with a tappable subreddit and NSFW / spoiler / pinned tags. */
 @Composable
-fun PostMetaLine(post: Post, modifier: Modifier = Modifier, showAuthor: Boolean = true) {
-    val text = buildString {
-        append("r/").append(post.subreddit)
-        if (showAuthor) append(" · u/").append(post.author)
-        append(" · ").append(post.ageLabel)
-    }
-    Text(
-        text = text,
+fun PostMetaLine(
+    post: Post,
+    modifier: Modifier = Modifier,
+    showAuthor: Boolean = true,
+    onOpenSubreddit: ((String) -> Unit)? = null,
+) {
+    Row(
         modifier = modifier,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val style = MaterialTheme.typography.labelMedium
+        Text(
+            text = "r/${post.subreddit}",
+            style = MaterialTheme.typography.labelMediumEmphasized,
+            color = if (onOpenSubreddit != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = if (onOpenSubreddit != null) {
+                Modifier
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable { onOpenSubreddit(post.subreddit) }
+                    .padding(vertical = 2.dp)
+            } else {
+                Modifier
+            },
+        )
+        Text(
+            text = buildString {
+                if (showAuthor) append("u/").append(post.author).append(" · ")
+                append(post.ageLabel)
+            },
+            style = style,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (post.isStickied) {
+            Icon(
+                Icons.Rounded.PushPin,
+                contentDescription = "Pinned",
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+        if (post.isNsfw) TagPill("NSFW", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+        if (post.isSpoiler) TagPill("Spoiler", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+    }
+}
+
+@Composable
+private fun TagPill(text: String, container: Color, content: Color) {
+    Surface(shape = MaterialTheme.shapes.extraSmall, color = container, contentColor = content) {
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+            style = MaterialTheme.typography.labelSmallEmphasized,
+        )
+    }
 }
 
 @Composable
@@ -99,7 +165,15 @@ fun MediaPreview(
     media: PostMedia,
     modifier: Modifier = Modifier,
     keepAspect: Boolean = true,
+    obscureLabel: String? = null,
+    onReveal: () -> Unit = {},
 ) {
+    val motion = MaterialTheme.motionScheme
+    val blur by animateDpAsState(
+        targetValue = if (obscureLabel != null) 40.dp else 0.dp,
+        animationSpec = motion.slowEffectsSpec(),
+        label = "media-blur",
+    )
     val base = Color(media.placeholderArgb)
     Box(
         modifier = modifier
@@ -116,10 +190,31 @@ fun MediaPreview(
                 model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
+                modifier = Modifier.matchParentSize().then(if (blur > 0.dp) Modifier.blur(blur) else Modifier),
             )
         }
-        if (media.isVideo) {
+        AnimatedVisibility(
+            visible = obscureLabel != null,
+            enter = fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.fastSpatialSpec()),
+            exit = fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec()),
+        ) {
+            Surface(
+                onClick = onReveal,
+                shape = MaterialTheme.shapes.extraLarge,
+                color = Color.Black.copy(alpha = 0.55f),
+                contentColor = Color.White,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Rounded.VisibilityOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("${obscureLabel.orEmpty()} · tap to show", style = MaterialTheme.typography.labelLargeEmphasized)
+                }
+            }
+        }
+        if (media.isVideo && obscureLabel == null) {
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
                 color = Color.Black.copy(alpha = 0.45f),
@@ -159,10 +254,16 @@ private fun Color.compositeOver(background: Color): Color {
 }
 
 @Composable
-fun Thumbnail(media: PostMedia, modifier: Modifier = Modifier) {
-    MediaPreview(
-        media = media,
-        keepAspect = false,
-        modifier = modifier.size(72.dp).clip(MaterialTheme.shapes.medium),
-    )
+fun Thumbnail(media: PostMedia, modifier: Modifier = Modifier, obscured: Boolean = false) {
+    Box(modifier.size(72.dp).clip(MaterialTheme.shapes.medium)) {
+        MediaPreview(media = media, keepAspect = false, modifier = Modifier.matchParentSize().then(if (obscured) Modifier.blur(16.dp) else Modifier))
+        if (obscured) {
+            Icon(
+                Icons.Rounded.VisibilityOff,
+                contentDescription = "Hidden",
+                tint = Color.White,
+                modifier = Modifier.align(Alignment.Center).size(20.dp),
+            )
+        }
+    }
 }
