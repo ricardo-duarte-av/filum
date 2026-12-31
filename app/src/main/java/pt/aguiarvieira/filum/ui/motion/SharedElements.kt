@@ -3,6 +3,7 @@ package pt.aguiarvieira.filum.ui.motion
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SharedTransitionScope.DeferredTransitionBehavior
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.material3.MaterialTheme
@@ -39,8 +40,8 @@ object SharedKeys {
 /**
  * Material container transform: the element's bounds morph into the matching element on the next
  * destination using the theme's expressive *spatial* spring, while content cross-fades with the
- * *effects* spring. Because it rides the navigation transition, it is fully seekable, so predictive
- * back scrubs the container back towards its origin as the user swipes.
+ * *effects* spring. During a predictive back gesture it seeks back towards its origin with the finger
+ * (SeekToTarget + the destination's predictivePopTransformSpec).
  *
  * No-op when there is no shared transition (previews, screenshots).
  */
@@ -52,7 +53,8 @@ fun Modifier.containerTransform(key: Any, shape: Shape): Modifier {
     val boundsSpec = motion.defaultSpatialSpec<Rect>()
     return with(shared) {
         this@containerTransform.sharedBounds(
-            sharedContentState = rememberSharedContentState(key),
+            // Follow the predictive back gesture back towards the origin (see NavTransitions).
+            sharedContentState = rememberSharedContentState(key, SharedContentConfig(DeferredTransitionBehavior.SeekToTarget)),
             animatedVisibilityScope = destination,
             enter = fadeIn(motion.defaultEffectsSpec()),
             exit = fadeOut(motion.defaultEffectsSpec()),
@@ -71,7 +73,7 @@ fun Modifier.sharedMedia(key: Any): Modifier {
     val boundsSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
     return with(shared) {
         this@sharedMedia.sharedElement(
-            sharedContentState = rememberSharedContentState(key),
+            sharedContentState = rememberSharedContentState(key, SharedContentConfig(DeferredTransitionBehavior.SeekToTarget)),
             animatedVisibilityScope = destination,
             boundsTransform = BoundsTransform { _, _ -> boundsSpec },
         )

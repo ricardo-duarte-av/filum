@@ -17,6 +17,8 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import pt.aguiarvieira.filum.ui.theme.ImageSeeds
+import pt.aguiarvieira.filum.ui.theme.PostImageTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,6 +110,10 @@ fun PostRoute(
         )
     }
 
+    // Same image colours as the card it grew from (cached, so no fade on the way in). Blurred posts
+    // only take them once they've been seen unblurred in a feed.
+    val themed = !(post.isNsfw || post.isSpoiler) || post.media?.url?.let { ImageSeeds.cached(it) } != null
+    PostImageTheme(post.media, enabled = themed) {
     PostDetailScreen(
         post = post,
         rows = state.rows,
@@ -143,6 +149,7 @@ fun PostRoute(
             )
         },
     )
+    }
 
     if (showPostMenu) {
         PostMenu(

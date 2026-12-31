@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LoadingIndicator
@@ -38,6 +39,7 @@ import androidx.paging.compose.itemKey
 import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.ui.motion.SharedKeys
 import pt.aguiarvieira.filum.ui.motion.containerTransform
+import pt.aguiarvieira.filum.ui.theme.PostImageTheme
 
 /** Compact, dense rows with a trailing thumbnail. */
 @Composable
@@ -115,43 +117,48 @@ fun PostCardLayout(
         header?.let { item(key = "header", contentType = "header") { it() } }
         items(count = posts.itemCount, key = posts.itemKey { it.id }, contentType = { "post" }) { index ->
             val post = posts[index]?.let(actions.current) ?: return@items
-            val shape = MaterialTheme.shapes.large
-            ElevatedCard(
-                shape = shape,
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .fillMaxWidth()
-                    .containerTransform(SharedKeys.postContainer(post.id), shape)
-                    .clip(shape)
-                    .postClicks(post, actions),
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PostMetaLine(post, onOpenSubreddit = actions.onOpenSubreddit, onOpenUser = actions.onOpenUser)
-                    Text(post.title, style = MaterialTheme.typography.titleLargeEmphasized)
-                    post.body?.takeIf { !post.isSpoiler || actions.obscureLabel(post) == null }?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
+            // Each card takes its colours from its image (fading in once they're known).
+            PostImageTheme(post.media, enabled = actions.obscureLabel(post) == null) {
+                val shape = MaterialTheme.shapes.large
+                ElevatedCard(
+                    shape = shape,
+                    // A step up from the default so the image's tint reads on the card itself.
+                    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .fillMaxWidth()
+                        .containerTransform(SharedKeys.postContainer(post.id), shape)
+                        .clip(shape)
+                        .postClicks(post, actions),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PostMetaLine(post, onOpenSubreddit = actions.onOpenSubreddit, onOpenUser = actions.onOpenUser)
+                        Text(post.title, style = MaterialTheme.typography.titleLargeEmphasized)
+                        post.body?.takeIf { !post.isSpoiler || actions.obscureLabel(post) == null }?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    post.media?.let { media ->
+                        MediaPreview(
+                            media = media.copy(aspectRatio = media.aspectRatio.coerceIn(0.8f, 2f)),
+                            obscureLabel = actions.obscureLabel(post),
+                            onReveal = { actions.onReveal(post) },
+                            onClick = actions.mediaClick(post),
+                            sharedKey = SharedKeys.postMedia(post.id, "feed"),
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.medium),
                         )
                     }
+                    FeedPostActions(post, actions, Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), expanded = true)
                 }
-                post.media?.let { media ->
-                    MediaPreview(
-                        media = media.copy(aspectRatio = media.aspectRatio.coerceIn(0.8f, 2f)),
-                        obscureLabel = actions.obscureLabel(post),
-                        onReveal = { actions.onReveal(post) },
-                        onClick = actions.mediaClick(post),
-                        sharedKey = SharedKeys.postMedia(post.id, "feed"),
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.medium),
-                    )
-                }
-                FeedPostActions(post, actions, Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), expanded = true)
             }
         }
         item(key = "footer", contentType = "footer") { PagingFooter(posts) }
@@ -178,32 +185,34 @@ fun PostGalleryLayout(
         header?.let { item(key = "header", span = StaggeredGridItemSpan.FullLine, contentType = "header") { it() } }
         items(count = posts.itemCount, key = posts.itemKey { it.id }, contentType = { "post" }) { index ->
             val post = posts[index]?.let(actions.current) ?: return@items
-            val shape = MaterialTheme.shapes.large
-            Surface(
-                shape = shape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier
-                    .containerTransform(SharedKeys.postContainer(post.id), shape)
-                    .clip(shape)
-                    .postClicks(post, actions),
-            ) {
-                val media = post.media
-                if (media != null) {
-                    MediaPreview(
-                        media = media.copy(aspectRatio = media.aspectRatio.coerceIn(0.5f, 2f)),
-                        obscureLabel = actions.obscureLabel(post),
-                        onReveal = { actions.onReveal(post) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PostMetaLine(post, showAuthor = false)
-                        Text(
-                            post.title,
-                            style = MaterialTheme.typography.titleMediumEmphasized,
-                            maxLines = 6,
-                            overflow = TextOverflow.Ellipsis,
+            PostImageTheme(post.media, enabled = actions.obscureLabel(post) == null) {
+                val shape = MaterialTheme.shapes.large
+                Surface(
+                    shape = shape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .containerTransform(SharedKeys.postContainer(post.id), shape)
+                        .clip(shape)
+                        .postClicks(post, actions),
+                ) {
+                    val media = post.media
+                    if (media != null) {
+                        MediaPreview(
+                            media = media.copy(aspectRatio = media.aspectRatio.coerceIn(0.5f, 2f)),
+                            obscureLabel = actions.obscureLabel(post),
+                            onReveal = { actions.onReveal(post) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
+                    } else {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PostMetaLine(post, showAuthor = false)
+                            Text(
+                                post.title,
+                                style = MaterialTheme.typography.titleMediumEmphasized,
+                                maxLines = 6,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }

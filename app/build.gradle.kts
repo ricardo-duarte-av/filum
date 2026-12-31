@@ -135,6 +135,7 @@ dependencies {
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.coil.compose)
+    implementation(libs.material.color.utilities)
     implementation(libs.coil.network.okhttp)
     implementation(libs.coil.gif)
     implementation(libs.androidx.datastore.preferences)
