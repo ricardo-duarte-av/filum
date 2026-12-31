@@ -38,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -46,11 +47,13 @@ import kotlinx.coroutines.launch
 import pt.aguiarvieira.filum.data.reddit.auth.ClientCredentials
 import pt.aguiarvieira.filum.data.reddit.auth.RedditAuth
 import pt.aguiarvieira.filum.di.LocalAppContainer
+import pt.aguiarvieira.filum.ui.account.launchRedditLogin
 
 /** Stateful: validates the credentials against Reddit before storing them. */
 @Composable
 fun ClientSetupRoute(onDone: () -> Unit = {}, onBack: (() -> Unit)? = null) {
     val auth = LocalAppContainer.current.auth
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var clientId by rememberSaveable { mutableStateOf("") }
     var secret by rememberSaveable { mutableStateOf("") }
@@ -72,6 +75,8 @@ fun ClientSetupRoute(onDone: () -> Unit = {}, onBack: (() -> Unit)? = null) {
                 runCatching { auth.verifyClient(creds) }
                     .onSuccess {
                         auth.setClient(creds)
+                        // Go straight on to logging in; cancelling it leaves you browsing logged out.
+                        launchRedditLogin(context, auth)
                         onDone()
                     }
                     .onFailure { error = it.message ?: "Could not reach Reddit" }

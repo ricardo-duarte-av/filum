@@ -1,8 +1,5 @@
 package pt.aguiarvieira.filum.ui.account
 
-import android.net.Uri
-import android.widget.Toast
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,19 +59,7 @@ fun AccountRoute(onBack: () -> Unit, onChangeClient: () -> Unit) {
         rateLimit = rateLimit,
         onBack = onBack,
         onChangeClient = onChangeClient,
-        onLogin = {
-            scope.launch {
-                runCatching { container.auth.beginLogin() }
-                    .onSuccess { url ->
-                        CustomTabsIntent.Builder()
-                            .setShowTitle(true)
-                            .setShareState(CustomTabsIntent.SHARE_STATE_OFF)
-                            .build()
-                            .launchUrl(context, Uri.parse(url))
-                    }
-                    .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
-            }
-        },
+        onLogin = { scope.launch { launchRedditLogin(context, container.auth) } },
         onLogout = { scope.launch { container.auth.logout() } },
         filters = filters,
         onBlurNsfwChange = { scope.launch { container.settings.setBlurNsfw(it) } },
