@@ -50,6 +50,10 @@ Filum talks to `https://oauth.reddit.com` with OAuth2.
 - **Build** (`.github/workflows/build.yml`): runs on every push and PR, and assembles signed release
   and debug APKs (uploaded as artifacts). On a `v*` tag it also creates a GitHub Release with the
   APK and runs the screenshot workflow.
+- **Nightly** (`.github/workflows/nightly.yml`): every night at 03:30 UTC it builds a signed release
+  APK of `main` and publishes it to the rolling **`nightly`** pre-release, with the commits since the
+  previous nightly as notes. It skips the run when `main` hasn't moved. It can also be run by hand,
+  with an option to force a build.
 - **Screenshots** (`.github/workflows/screenshots.yml`): Roborazzi JVM screenshots from fixed sample
   data, every layout in light and dark. Manual (`workflow_dispatch`) or called by tagged builds.
   Screenshots are attached to the release.
