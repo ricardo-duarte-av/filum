@@ -1,0 +1,137 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.roborazzi)
+}
+
+// Values injected by CI (GitHub secrets / run metadata). All optional for local IDE sync.
+fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
+
+val redditClientId = env("REDDIT_CLIENT_ID") ?: (findProperty("filum.redditClientId") as String?) ?: ""
+val keystoreFile = env("FILUM_KEYSTORE_FILE")
+val ciVersionCode = env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+val ciVersionName = env("GITHUB_REF_NAME")
+    ?.takeIf { env("GITHUB_REF_TYPE") == "tag" }
+    ?.removePrefix("v")
+    ?: "0.1.0-dev"
+
+android {
+    namespace = "pt.aguiarvieira.filum"
+    compileSdk {
+        version = release(37)
+    }
+
+    defaultConfig {
+        applicationId = "pt.aguiarvieira.filum"
+        minSdk = 31
+        targetSdk = 37
+        versionCode = ciVersionCode
+        versionName = ciVersionName
+
+        buildConfigField("String", "REDDIT_CLIENT_ID", "\"$redditClientId\"")
+        buildConfigField("String", "REDDIT_REDIRECT_URI", "\"pt.aguiarvieira.filum://oauth\"")
+        manifestPlaceholders["redirectScheme"] = "pt.aguiarvieira.filum"
+    }
+
+    signingConfigs {
+        create("release") {
+            if (keystoreFile != null) {
+                storeFile = file(keystoreFile)
+                storePassword = env("FILUM_KEYSTORE_PASSWORD")
+                keyAlias = env("FILUM_KEY_ALIAS")
+                keyPassword = env("FILUM_KEY_PASSWORD") ?: env("FILUM_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            versionNameSuffix = "-debug"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            signingConfig = if (keystoreFile != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { it.maxHeapSize = "4g" }
+        }
+    }
+
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+}
+
+kotlin {
+    compilerOptions {
+        optIn.addAll(
+            "androidx.compose.material3.ExperimentalMaterial3Api",
+            "androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",
+            "androidx.compose.animation.ExperimentalSharedTransitionApi",
+            "androidx.compose.foundation.layout.ExperimentalLayoutApi",
+        )
+    }
+}
+
+roborazzi {
+    outputDir.set(file("screenshots"))
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.animation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material3.adaptive)
+    implementation(libs.compose.material.icons.extended)
+
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.android)
+
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+}

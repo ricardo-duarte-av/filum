@@ -1,0 +1,58 @@
+package pt.aguiarvieira.filum.screenshots
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import pt.aguiarvieira.filum.model.FeedLayout
+import pt.aguiarvieira.filum.sample.SamplePosts
+import pt.aguiarvieira.filum.ui.feed.FeedScreen
+import pt.aguiarvieira.filum.ui.post.PostDetailScreen
+import pt.aguiarvieira.filum.ui.theme.FilumTheme
+
+/**
+ * Store-style screenshots rendered on the JVM (Robolectric native graphics) from fixed sample data.
+ * Run with `./gradlew recordRoborazziDebug`; images land in app/screenshots/.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = RobolectricDeviceQualifiers.Pixel7)
+class ScreenshotTests {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test fun feed_list_light() = feed(FeedLayout.List, dark = false)
+    @Test fun feed_list_dark() = feed(FeedLayout.List, dark = true)
+    @Test fun feed_card_light() = feed(FeedLayout.Card, dark = false)
+    @Test fun feed_card_dark() = feed(FeedLayout.Card, dark = true)
+    @Test fun feed_gallery_light() = feed(FeedLayout.Gallery, dark = false)
+    @Test fun feed_gallery_dark() = feed(FeedLayout.Gallery, dark = true)
+
+    @Test fun post_detail_light() = snap("post_detail_light", dark = false) {
+        PostDetailScreen(post = SamplePosts.byId("s2"), onBack = {})
+    }
+
+    @Test fun post_detail_dark() = snap("post_detail_dark", dark = true) {
+        PostDetailScreen(post = SamplePosts.byId("s1"), onBack = {})
+    }
+
+    private fun feed(layout: FeedLayout, dark: Boolean) =
+        snap("feed_${layout.name.lowercase()}_${if (dark) "dark" else "light"}", dark) {
+            FeedScreen(subreddit = null, posts = SamplePosts.all, onOpenPost = {}, initialLayout = layout)
+        }
+
+    private fun snap(name: String, dark: Boolean, content: @Composable () -> Unit) {
+        compose.setContent {
+            FilumTheme(darkTheme = dark, dynamicColor = false, content = content)
+        }
+        compose.onRoot().captureRoboImage("screenshots/$name.png")
+    }
+}

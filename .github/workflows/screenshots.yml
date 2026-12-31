@@ -1,0 +1,54 @@
+name: Screenshots
+
+# Roborazzi (Robolectric native graphics) screenshots from fixed sample data.
+# Runs on demand, and is called by the Build workflow for tagged releases.
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release-tag:
+        description: Tag of the GitHub Release to attach the screenshots to
+        type: string
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+
+      - name: Record screenshots
+        run: ./gradlew --stacktrace recordRoborazziDebug
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: filum-screenshots
+          path: app/screenshots/**/*.png
+          if-no-files-found: error
+
+      - name: Attach to release
+        if: inputs.release-tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release-tag }}
+        run: |
+          cd app/screenshots && zip -qr "$GITHUB_WORKSPACE/filum-screenshots-$TAG.zip" .
+          # The release job may still be creating the release; retry briefly.
+          for i in 1 2 3 4 5 6; do
+            gh release upload "$TAG" "$GITHUB_WORKSPACE/filum-screenshots-$TAG.zip" --clobber -R "$GITHUB_REPOSITORY" && exit 0
+            sleep 20
+          done
+          exit 1
