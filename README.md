@@ -40,10 +40,13 @@ A Reddit client for Android, written in Kotlin with Jetpack Compose and designed
 
 Filum talks to `https://oauth.reddit.com` with OAuth2.
 
-1. At <https://www.reddit.com/prefs/apps> create an app of type **installed app** and set the
-   redirect URI to `pt.aguiarvieira.filum://oauth`.
-2. Store its client ID as the repository secret `REDDIT_CLIENT_ID`. CI bakes it into the build.
-3. Users can override the client ID in Settings with their own installed-app ID.
+No credentials ship in the APK. On first launch Filum asks for your own Reddit app:
+
+1. At <https://www.reddit.com/prefs/apps> create (or reuse) an app and set its redirect URI to
+   `pt.aguiarvieira.filum://oauth`. An **installed app** needs only the client ID; a **script** or
+   **web app** also needs its secret (script apps only let their developers log in).
+2. Enter the client ID (and secret, if any) in Filum. They are verified against Reddit and stored
+   encrypted with an Android Keystore key. You can change them later from the account screen.
 
 ## CI
 
