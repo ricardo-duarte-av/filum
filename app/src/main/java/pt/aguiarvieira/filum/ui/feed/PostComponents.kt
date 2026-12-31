@@ -155,9 +155,9 @@ fun FeedPostActions(post: Post, actions: PostActions, modifier: Modifier = Modif
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         VoteButtons(vote = post.vote, score = post.score, onVote = { onVote(post, it) }, compact = !expanded)
         StatChip(icon = { Icon(Icons.Outlined.ChatBubbleOutline, null, Modifier.size(16.dp)) }, text = formatCount(post.commentCount))
-        post.flair?.let { Box(Modifier.weight(1f, fill = false)) { FlairPill(it) } }
+        // The flair takes the free space (ellipsized), pushing save / more to the end.
+        Box(Modifier.weight(1f)) { post.flair?.let { FlairPill(it) } }
         if (expanded) {
-            Spacer(Modifier.weight(1f))
             actions.onSave?.let { save -> SaveToggle(saved = post.isSaved, onSavedChange = { save(post, it) }) }
             actions.onMenu?.let { menu ->
                 IconButton(onClick = { menu(post) }, modifier = Modifier.size(IconButtonDefaults.smallContainerSize())) {
@@ -202,6 +202,8 @@ fun FlairPill(text: String) {
             text,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
