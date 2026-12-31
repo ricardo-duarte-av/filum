@@ -81,7 +81,7 @@ class InteractionRepository(
 
     // ---- Posts: fire-and-forget, optimistic ----
 
-    fun votePost(post: Post, vote: Vote) = launchReporting {
+    fun votePost(post: Post, vote: Vote): Unit = launchReporting {
         val previous = _overrides.value[post.fullname]
         _overrides.update { it + (post.fullname to (previous ?: PostOverride()).copy(vote = vote)) }
         try {
@@ -92,7 +92,7 @@ class InteractionRepository(
         }
     }
 
-    fun setPostSaved(post: Post, saved: Boolean) = launchReporting {
+    fun setPostSaved(post: Post, saved: Boolean): Unit = launchReporting {
         val previous = _overrides.value[post.fullname]
         _overrides.update { it + (post.fullname to (previous ?: PostOverride()).copy(isSaved = saved)) }
         try {
@@ -104,7 +104,7 @@ class InteractionRepository(
         messenger.show(if (saved) "Saved" else "Removed from saved")
     }
 
-    fun setPostHidden(post: Post, hidden: Boolean) = launchReporting {
+    fun setPostHidden(post: Post, hidden: Boolean): Unit = launchReporting {
         requireUser("hide posts")
         _hidden.update { if (hidden) it + post.fullname else it - post.fullname }
         try {
