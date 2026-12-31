@@ -1,6 +1,14 @@
 package pt.aguiarvieira.filum.ui.post
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.OutlinedButton
+import pt.aguiarvieira.filum.model.CommentNode
+import pt.aguiarvieira.filum.ui.feed.formatCount
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,7 +46,14 @@ import pt.aguiarvieira.filum.ui.motion.SharedKeys
 import pt.aguiarvieira.filum.ui.motion.containerTransform
 
 @Composable
-fun PostDetailScreen(post: Post, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PostDetailScreen(
+    post: Post,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    comments: List<CommentNode>? = null,
+    error: String? = null,
+    onRetry: () -> Unit = {},
+) {
     Scaffold(
         // The whole screen is the far end of the card's container transform.
         modifier = modifier.containerTransform(SharedKeys.postContainer(post.id), MaterialTheme.shapes.large),
@@ -74,9 +89,25 @@ fun PostDetailScreen(post: Post, onBack: () -> Unit, modifier: Modifier = Modifi
                         PostStats(post)
                     }
                 }
-                item(key = "comments-loading") {
-                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        LoadingIndicator(Modifier.size(48.dp))
+                when {
+                    error != null -> item(key = "comments-error") {
+                        Column(
+                            Modifier.fillMaxWidth().padding(32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(error, style = MaterialTheme.typography.bodyLarge)
+                            OutlinedButton(onClick = onRetry) { Text("Retry") }
+                        }
+                    }
+                    comments == null -> item(key = "comments-loading") {
+                        Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                            LoadingIndicator(Modifier.size(48.dp))
+                        }
+                    }
+                    else -> {
+                        val flat = comments.flatten()
+                        items(flat, key = { (if (it is CommentNode.More) "more:" else "c:") + it.id }) { node -> CommentRow(node) }
                     }
                 }
             }
@@ -93,6 +124,53 @@ fun PostDetailScreen(post: Post, onBack: () -> Unit, modifier: Modifier = Modifi
                 IconButton(onClick = {}) { Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = "Reply") }
                 IconButton(onClick = {}) { Icon(Icons.Rounded.Share, contentDescription = "Share") }
             }
+        }
+    }
+}
+
+private fun List<CommentNode>.flatten(): List<CommentNode> = buildList {
+    fun walk(nodes: List<CommentNode>) {
+        nodes.forEach { node ->
+            add(node)
+            if (node is CommentNode.Item) walk(node.replies)
+        }
+    }
+    walk(this@flatten)
+}
+
+/** Minimal thread row for M1. M3 brings collapsing, markdown and "load more". */
+@Composable
+private fun CommentRow(node: CommentNode) {
+    val indent = (node.depth.coerceAtMost(8) * 12).dp
+    Row(Modifier.padding(start = 16.dp + indent, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
+        if (node.depth > 0) {
+            Box(
+                Modifier
+                    .padding(end = 10.dp)
+                    .width(2.dp)
+                    .heightIn(min = 24.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraSmall),
+            )
+        }
+        when (node) {
+            is CommentNode.Item -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    buildString {
+                        append("u/").append(node.author)
+                        if (node.isSubmitter) append(" · OP")
+                        append(" · ").append(if (node.scoreHidden) "–" else formatCount(node.score))
+                        append(" · ").append(node.ageLabel)
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (node.isSubmitter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(node.body, style = MaterialTheme.typography.bodyMedium)
+            }
+            is CommentNode.More -> Text(
+                if (node.isContinueThread) "Continue this thread" else "${node.count} more replies",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }

@@ -13,7 +13,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import pt.aguiarvieira.filum.model.FeedLayout
 import pt.aguiarvieira.filum.sample.SamplePosts
+import pt.aguiarvieira.filum.ui.feed.FeedContent
 import pt.aguiarvieira.filum.ui.feed.FeedScreen
+import pt.aguiarvieira.filum.data.reddit.RateLimit
+import pt.aguiarvieira.filum.ui.account.AccountScreen
+import pt.aguiarvieira.filum.ui.setup.ClientSetupScreen
 import pt.aguiarvieira.filum.ui.post.PostDetailScreen
 import pt.aguiarvieira.filum.ui.theme.FilumTheme
 
@@ -44,9 +48,37 @@ class ScreenshotTests {
         PostDetailScreen(post = SamplePosts.byId("s1"), onBack = {})
     }
 
+    @Test fun setup_light() = snap("setup_light", dark = false) {
+        ClientSetupScreen(
+            clientId = "",
+            clientSecret = "",
+            onClientIdChange = {},
+            onClientSecretChange = {},
+            onSubmit = {},
+        )
+    }
+
+    @Test fun account_dark() = snap("account_dark", dark = true) {
+        AccountScreen(
+            username = "filum",
+            clientId = "AbCdEfGhIjKlMn",
+            rateLimit = RateLimit(used = 42, remaining = 958f),
+            onBack = {},
+            onLogin = {},
+            onLogout = {},
+            onChangeClient = {},
+        )
+    }
+
     private fun feed(layout: FeedLayout, dark: Boolean) =
         snap("feed_${layout.name.lowercase()}_${if (dark) "dark" else "light"}", dark) {
-            FeedScreen(subreddit = null, posts = SamplePosts.all, onOpenPost = {}, initialLayout = layout)
+            FeedScreen(
+                subreddit = null,
+                content = FeedContent.Posts(SamplePosts.all),
+                onOpenPost = {},
+                accountName = "filum",
+                initialLayout = layout,
+            )
         }
 
     private fun snap(name: String, dark: Boolean, content: @Composable () -> Unit) {

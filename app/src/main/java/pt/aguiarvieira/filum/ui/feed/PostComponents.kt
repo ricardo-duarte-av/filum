@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.filum.model.Post
@@ -89,8 +91,8 @@ fun FlairPill(text: String) {
 }
 
 /**
- * Media preview. Until Coil lands (M2) this renders deterministic placeholder art from the post's
- * colour, which is also what the screenshot tests capture.
+ * Media preview: the post's placeholder tone (gradient) underneath, the remote image on top once
+ * Coil has it. Sample data has no URL, so screenshots show the deterministic placeholder art.
  */
 @Composable
 fun MediaPreview(
@@ -109,6 +111,14 @@ fun MediaPreview(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        media.url?.let { url ->
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
         if (media.isVideo) {
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,

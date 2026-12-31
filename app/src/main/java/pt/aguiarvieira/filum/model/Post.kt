@@ -18,7 +18,16 @@ data class Post(
     val media: PostMedia? = null,
     val isNsfw: Boolean = false,
     val isSpoiler: Boolean = false,
+    /** Reddit fullname (t3_xxx), used by vote/save/hide. */
+    val fullname: String = "t3_$id",
+    val permalink: String = "",
+    val url: String? = null,
+    val isStickied: Boolean = false,
+    val vote: Vote = Vote.None,
+    val isSaved: Boolean = false,
 )
+
+enum class Vote(val dir: Int) { Up(1), None(0), Down(-1) }
 
 @Immutable
 data class PostMedia(
@@ -29,6 +38,8 @@ data class PostMedia(
     val placeholderArgb: Long,
     val isVideo: Boolean = false,
     val galleryCount: Int = 0,
+    /** Playable stream for videos / GIFs (HLS preferred). */
+    val videoUrl: String? = null,
 )
 
 enum class FeedLayout { List, Card, Gallery }

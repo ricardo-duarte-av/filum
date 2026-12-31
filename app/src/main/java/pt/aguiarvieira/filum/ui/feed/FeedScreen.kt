@@ -6,21 +6,34 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,12 +50,23 @@ import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.filum.model.FeedLayout
 import pt.aguiarvieira.filum.model.Post
 
+/** What the feed has to show. */
+sealed interface FeedContent {
+    data object Loading : FeedContent
+    data class Error(val message: String) : FeedContent
+    data class Posts(val posts: List<Post>, val isRefreshing: Boolean = false) : FeedContent
+}
+
 @Composable
 fun FeedScreen(
     subreddit: String?,
-    posts: List<Post>,
+    content: FeedContent,
     onOpenPost: (Post) -> Unit,
     modifier: Modifier = Modifier,
+    sortLabel: String = "Best",
+    accountName: String? = null,
+    onOpenAccount: () -> Unit = {},
+    onRefresh: () -> Unit = {},
     initialLayout: FeedLayout = FeedLayout.Card,
 ) {
     var layout by rememberSaveable { mutableStateOf(initialLayout) }
@@ -54,8 +78,11 @@ fun FeedScreen(
         topBar = {
             MediumFlexibleTopAppBar(
                 title = { Text(subreddit?.let { "r/$it" } ?: "Home") },
-                subtitle = { Text("Best") },
-                actions = { FeedLayoutSwitcher(layout, onSelect = { layout = it }) },
+                subtitle = { Text(sortLabel) },
+                actions = {
+                    FeedLayoutSwitcher(layout, onSelect = { layout = it })
+                    AccountButton(accountName, onOpenAccount)
+                },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -64,20 +91,73 @@ fun FeedScreen(
             top = padding.calculateTopPadding() + 8.dp,
             bottom = padding.calculateBottomPadding() + 16.dp,
         )
-        AnimatedContent(
-            targetState = layout,
-            label = "feed-layout",
-            transitionSpec = {
-                (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f)) togetherWith
-                    fadeOut(motion.fastEffectsSpec())
-            },
-        ) { current ->
-            when (current) {
-                FeedLayout.List -> PostListLayout(posts, contentPadding, onOpenPost)
-                FeedLayout.Card -> PostCardLayout(posts, contentPadding, onOpenPost)
-                FeedLayout.Gallery -> PostGalleryLayout(posts, contentPadding, onOpenPost)
+        when (content) {
+            FeedContent.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                LoadingIndicator(Modifier.size(64.dp))
+            }
+            is FeedContent.Error -> FeedError(content.message, onRetry = onRefresh, modifier = Modifier.padding(padding))
+            is FeedContent.Posts -> PullToRefreshBox(
+                isRefreshing = content.isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                AnimatedContent(
+                    targetState = layout,
+                    label = "feed-layout",
+                    transitionSpec = {
+                        (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f)) togetherWith
+                            fadeOut(motion.fastEffectsSpec())
+                    },
+                ) { current ->
+                    when (current) {
+                        FeedLayout.List -> PostListLayout(content.posts, contentPadding, onOpenPost)
+                        FeedLayout.Card -> PostCardLayout(content.posts, contentPadding, onOpenPost)
+                        FeedLayout.Gallery -> PostGalleryLayout(content.posts, contentPadding, onOpenPost)
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun AccountButton(accountName: String?, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        if (accountName == null) {
+            Icon(Icons.Rounded.AccountCircle, contentDescription = "Account")
+        } else {
+            Surface(
+                shape = MaterialShapes.Cookie9Sided.toShape(),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        accountName.take(1).uppercase(),
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedError(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            Icons.Rounded.CloudOff,
+            contentDescription = null,
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(message, style = MaterialTheme.typography.titleMedium)
+        Button(onClick = onRetry) { Text("Retry") }
     }
 }
 

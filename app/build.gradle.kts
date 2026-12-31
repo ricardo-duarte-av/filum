@@ -8,7 +8,6 @@ plugins {
 // Values injected by CI (GitHub secrets / run metadata). All optional for local IDE sync.
 fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
 
-val redditClientId = env("REDDIT_CLIENT_ID") ?: (findProperty("filum.redditClientId") as String?) ?: ""
 val keystoreFile = env("FILUM_KEYSTORE_FILE")
 val ciVersionCode = env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 val ciVersionName = env("GITHUB_REF_NAME")
@@ -31,7 +30,8 @@ android {
         versionCode = ciVersionCode
         versionName = ciVersionName
 
-        buildConfigField("String", "REDDIT_CLIENT_ID", "\"$redditClientId\"")
+        // Reddit API credentials are NOT baked in (the repo and its APKs are public): the user
+        // enters their own client ID / secret on first launch, stored encrypted on device.
         buildConfigField("String", "REDDIT_REDIRECT_URI", "\"pt.aguiarvieira.filum://oauth\"")
         manifestPlaceholders["redirectScheme"] = "pt.aguiarvieira.filum"
     }
@@ -124,11 +124,21 @@ dependencies {
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.ktor.client.content.negotiation)
+    implementation(libs.ktor.serialization.kotlinx.json)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.browser)
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.ktor.client.mock)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.robolectric)
     testImplementation(platform(libs.compose.bom))

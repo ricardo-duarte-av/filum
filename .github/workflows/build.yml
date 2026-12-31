@@ -41,10 +41,12 @@ jobs:
 
       - name: Assemble debug + release
         env:
-          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
           FILUM_KEYSTORE_PASSWORD: ${{ secrets.FILUM_KEYSTORE_PASSWORD }}
           FILUM_KEY_ALIAS: ${{ secrets.FILUM_KEY_ALIAS }}
         run: ./gradlew --stacktrace assembleDebug assembleRelease
+
+      - name: Unit tests (excluding screenshots)
+        run: ./gradlew --stacktrace testDebugUnitTest --tests 'pt.aguiarvieira.filum.data.*'
 
       - name: Rename APKs
         run: |

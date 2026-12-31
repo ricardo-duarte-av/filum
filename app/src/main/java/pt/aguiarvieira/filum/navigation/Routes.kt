@@ -5,7 +5,13 @@ import kotlinx.serialization.Serializable
 
 /** A feed: front page (null subreddit), r/popular, r/all or any subreddit. */
 @Serializable
-data class FeedRoute(val subreddit: String? = null) : NavKey
+data class FeedKey(val subreddit: String? = null) : NavKey
 
 @Serializable
-data class PostRoute(val postId: String) : NavKey
+data class PostKey(val postId: String) : NavKey
+
+@Serializable
+data object AccountKey : NavKey
+
+@Serializable
+data object ClientSetupKey : NavKey

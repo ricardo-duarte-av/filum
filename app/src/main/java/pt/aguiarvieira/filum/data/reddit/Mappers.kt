@@ -1,0 +1,165 @@
+package pt.aguiarvieira.filum.data.reddit
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import pt.aguiarvieira.filum.data.reddit.dto.CommentDto
+import pt.aguiarvieira.filum.data.reddit.dto.Kinds
+import pt.aguiarvieira.filum.data.reddit.dto.LinkDto
+import pt.aguiarvieira.filum.data.reddit.dto.Listing
+import pt.aguiarvieira.filum.data.reddit.dto.MoreDto
+import pt.aguiarvieira.filum.model.CommentNode
+import pt.aguiarvieira.filum.model.Post
+import pt.aguiarvieira.filum.model.PostMedia
+import pt.aguiarvieira.filum.model.Vote
+
+/** Placeholder tones for media while it loads, picked deterministically per post. */
+private val PlaceholderTones = longArrayOf(
+    0xFF5E7C6B, 0xFF8C6E5A, 0xFF3A3F7A, 0xFF6B4A33, 0xFFD08A3E, 0xFF4F6D7A, 0xFF7A4F6D, 0xFF5A6B3A,
+)
+
+private fun toneFor(id: String): Long = PlaceholderTones[(id.hashCode() and 0x7fffffff) % PlaceholderTones.size]
+
+fun ageLabel(createdUtc: Double, nowEpochSec: Long): String {
+    val s = (nowEpochSec - createdUtc.toLong()).coerceAtLeast(0)
+    return when {
+        s < 60 -> "now"
+        s < 3_600 -> "${s / 60}m"
+        s < 86_400 -> "${s / 3_600}h"
+        s < 30L * 86_400 -> "${s / 86_400}d"
+        s < 365L * 86_400 -> "${s / (30L * 86_400)}mo"
+        else -> "${s / (365L * 86_400)}y"
+    }
+}
+
+private fun Boolean?.toVote(): Vote = when (this) {
+    true -> Vote.Up
+    false -> Vote.Down
+    null -> Vote.None
+}
+
+/** Best-effort media extraction: gallery > reddit video > preview image. */
+fun LinkDto.toMedia(): PostMedia? {
+    val tone = toneFor(id)
+
+    if (isGallery) {
+        val items = galleryData?.items.orEmpty()
+        val first = items.firstOrNull()?.let { mediaMetadata?.get(it.mediaId) }
+        val src = first?.p?.lastOrNull { it.x <= PREFERRED_WIDTH } ?: first?.s
+        if (src != null && src.x > 0 && src.y > 0) {
+            return PostMedia(
+                url = src.u ?: src.gif,
+                aspectRatio = src.x.toFloat() / src.y,
+                placeholderArgb = tone,
+                galleryCount = items.size,
+            )
+        }
+    }
+
+    val video = (secureMedia ?: media)?.redditVideo ?: preview?.redditVideoPreview
+    val image = preview?.images?.firstOrNull()
+    val imageSrc = image?.resolutions?.lastOrNull { it.width <= PREFERRED_WIDTH } ?: image?.source
+
+    if (video != null && video.width > 0 && video.height > 0) {
+        return PostMedia(
+            url = imageSrc?.url,
+            aspectRatio = video.width.toFloat() / video.height,
+            placeholderArgb = tone,
+            isVideo = true,
+            videoUrl = video.hlsUrl ?: video.dashUrl ?: video.fallbackUrl,
+        )
+    }
+
+    if (imageSrc != null && imageSrc.width > 0 && imageSrc.height > 0 && preview?.enabled != false) {
+        val source = image.source
+        val ratio = if (source != null && source.width > 0 && source.height > 0) {
+            source.width.toFloat() / source.height
+        } else {
+            imageSrc.width.toFloat() / imageSrc.height
+        }
+        return PostMedia(
+            url = imageSrc.url,
+            aspectRatio = ratio,
+            placeholderArgb = tone,
+            isVideo = postHint == "rich:video",
+        )
+    }
+    return null
+}
+
+fun LinkDto.toPost(nowEpochSec: Long): Post = Post(
+    id = id,
+    fullname = name,
+    subreddit = subreddit,
+    author = author,
+    title = title,
+    body = selftext.takeIf { it.isNotBlank() },
+    score = score,
+    commentCount = numComments,
+    ageLabel = ageLabel(createdUtc, nowEpochSec),
+    domain = domain.takeIf { it.isNotBlank() && !isSelf },
+    flair = linkFlairText?.takeIf { it.isNotBlank() },
+    media = toMedia(),
+    isNsfw = over18,
+    isSpoiler = spoiler,
+    permalink = permalink,
+    url = url.takeIf { !isSelf },
+    isStickied = stickied,
+    vote = likes.toVote(),
+    isSaved = saved,
+)
+
+data class FeedPage(val posts: List<Post>, val after: String?)
+
+fun Listing.toFeedPage(json: Json, nowEpochSec: Long): FeedPage = FeedPage(
+    posts = data.children
+        .filter { it.kind == Kinds.LINK }
+        .mapNotNull { runCatching { json.decodeFromJsonElement(LinkDto.serializer(), it.data) }.getOrNull() }
+        .map { it.toPost(nowEpochSec) },
+    after = data.after,
+)
+
+/** Parses the comment listing (second element of `/comments/{id}`) into a tree. */
+fun Listing.toCommentTree(json: Json, nowEpochSec: Long): List<CommentNode> =
+    data.children.mapNotNull { thing ->
+        when (thing.kind) {
+            Kinds.COMMENT -> runCatching { json.decodeFromJsonElement(CommentDto.serializer(), thing.data) }
+                .getOrNull()
+                ?.toNode(json, nowEpochSec)
+            Kinds.MORE -> runCatching { json.decodeFromJsonElement(MoreDto.serializer(), thing.data) }
+                .getOrNull()
+                ?.toNode()
+            else -> null
+        }
+    }
+
+private fun CommentDto.toNode(json: Json, nowEpochSec: Long): CommentNode.Item {
+    val repliesListing = (replies as? JsonObject)?.let {
+        runCatching { json.decodeFromJsonElement(Listing.serializer(), it) }.getOrNull()
+    }
+    return CommentNode.Item(
+        id = id,
+        depth = depth,
+        fullname = name,
+        author = author,
+        body = body,
+        score = score,
+        scoreHidden = scoreHidden,
+        ageLabel = ageLabel(createdUtc, nowEpochSec),
+        isSubmitter = isSubmitter,
+        distinguished = distinguished,
+        flair = authorFlairText?.takeIf { it.isNotBlank() },
+        vote = likes.toVote(),
+        isStickied = stickied,
+        replies = repliesListing?.toCommentTree(json, nowEpochSec).orEmpty(),
+    )
+}
+
+private fun MoreDto.toNode() = CommentNode.More(
+    id = id,
+    depth = depth,
+    parentFullname = parentId,
+    count = count,
+    childIds = children,
+)
+
+private const val PREFERRED_WIDTH = 1080

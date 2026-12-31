@@ -10,24 +10,26 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import pt.aguiarvieira.filum.sample.SamplePosts
-import pt.aguiarvieira.filum.ui.feed.FeedScreen
+import pt.aguiarvieira.filum.ui.account.AccountRoute
+import pt.aguiarvieira.filum.ui.feed.FeedRoute
 import pt.aguiarvieira.filum.ui.motion.ContainerTransformDestination
 import pt.aguiarvieira.filum.ui.motion.Destination
 import pt.aguiarvieira.filum.ui.motion.LocalSharedTransitionScope
-import pt.aguiarvieira.filum.ui.post.PostDetailScreen
+import pt.aguiarvieira.filum.ui.post.PostRoute
+import pt.aguiarvieira.filum.ui.setup.ClientSetupRoute
 
 @Composable
-fun FilumNavHost() {
-    val backStack = rememberNavBackStack(FeedRoute())
+fun FilumNavHost(accountName: String?) {
+    val backStack = rememberNavBackStack(FeedKey())
     val density = LocalDensity.current
     val scrim = HorizontalSharedAxisNavigationTransitions.scrimColor
+    val pop: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
 
     SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
             NavDisplay(
                 backStack = backStack,
-                onBack = { backStack.removeLastOrNull() },
+                onBack = pop,
                 entryDecorators = listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
                     rememberViewModelStoreNavEntryDecorator(),
@@ -45,22 +47,26 @@ fun FilumNavHost() {
                     )
                 },
                 entryProvider = entryProvider {
-                    entry<FeedRoute> { route ->
+                    entry<FeedKey> { key ->
                         Destination {
-                            FeedScreen(
-                                subreddit = route.subreddit,
-                                posts = SamplePosts.all,
-                                onOpenPost = { post -> backStack.add(PostRoute(post.id)) },
+                            FeedRoute(
+                                subreddit = key.subreddit,
+                                accountName = accountName,
+                                onOpenPost = { post -> backStack.add(PostKey(post.id)) },
+                                onOpenAccount = { backStack.add(AccountKey) },
                             )
                         }
                     }
-                    entry<PostRoute>(metadata = ContainerTransformDestination.metadata) { route ->
+                    entry<PostKey>(metadata = ContainerTransformDestination.metadata) { key ->
+                        Destination { PostRoute(postId = key.postId, onBack = pop) }
+                    }
+                    entry<AccountKey> {
                         Destination {
-                            PostDetailScreen(
-                                post = SamplePosts.byId(route.postId),
-                                onBack = { backStack.removeLastOrNull() },
-                            )
+                            AccountRoute(onBack = pop, onChangeClient = { backStack.add(ClientSetupKey) })
                         }
+                    }
+                    entry<ClientSetupKey> {
+                        Destination { ClientSetupRoute(onDone = pop, onBack = pop) }
                     }
                 },
             )
