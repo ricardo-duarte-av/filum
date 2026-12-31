@@ -70,7 +70,12 @@ fun Modifier.layoutMorph(slot: Int, shape: Shape): Modifier {
             enter = fadeIn(motion.defaultEffectsSpec()),
             exit = fadeOut(motion.fastEffectsSpec()),
             boundsTransform = BoundsTransform { _, _ -> boundsSpec },
-            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+            // Each side keeps its own layout and is scaled into the moving bounds while they cross-fade;
+            // re-measuring a gallery tile at list-row sizes (or the reverse) breaks its content.
+            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(
+                androidx.compose.ui.layout.ContentScale.FillBounds,
+                androidx.compose.ui.Alignment.Center,
+            ),
             clipInOverlayDuringTransition = OverlayClip(shape),
         )
     }

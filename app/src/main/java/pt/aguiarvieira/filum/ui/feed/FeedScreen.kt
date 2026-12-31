@@ -1,5 +1,12 @@
 package pt.aguiarvieira.filum.ui.feed
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import pt.aguiarvieira.filum.ui.motion.LocalDestinationScope
+import androidx.compose.animation.EnterExitState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -139,6 +146,22 @@ fun FeedScreen(
     val cardState = rememberLazyListState()
     val gridState = rememberLazyStaggeredGridState()
     val refreshState = rememberPullToRefreshState()
+    // While the refresh indicator is pulled out, scrolling belongs to it: otherwise pushing it back up
+    // slowly collapses the top bar first, which shifts the list under the finger.
+    val barScroll = remember(scrollBehavior, refreshState) {
+        val bar = scrollBehavior.nestedScrollConnection
+        object : NestedScrollConnection {
+            private val pulling get() = refreshState.distanceFraction > 0f
+            override fun onPreScroll(available: Offset, source: NestedScrollSource) =
+                if (pulling) Offset.Zero else bar.onPreScroll(available, source)
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
+                if (pulling) Offset.Zero else bar.onPostScroll(consumed, available, source)
+            override suspend fun onPreFling(available: Velocity) =
+                if (pulling) Velocity.Zero else bar.onPreFling(available)
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity) =
+                if (pulling) Velocity.Zero else bar.onPostFling(consumed, available)
+        }
+    }
     val scope = rememberCoroutineScope()
     var fabExpanded by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = fabExpanded) { fabExpanded = false }
@@ -171,7 +194,7 @@ fun FeedScreen(
     }
 
     Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier.nestedScroll(barScroll),
         floatingActionButton = {
             if (onSubmit != null) {
                 FloatingActionButtonMenu(
@@ -277,7 +300,13 @@ fun FeedScreen(
                 label = "feed-content",
                 transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
             ) { (current, currentLayout) ->
-                CompositionLocalProvider(LocalLayoutMorph provides LayoutMorph(this, "feed-${feed.id}")) {
+                // The layout on its way out drops its screen-to-screen shared elements: the incoming
+                // layout has the same keys, and two visible copies of one key fight over its bounds.
+                val leaving = transition.targetState != EnterExitState.Visible
+                CompositionLocalProvider(
+                    LocalLayoutMorph provides LayoutMorph(this, "feed-${feed.id}"),
+                    LocalDestinationScope provides if (leaving) null else LocalDestinationScope.current,
+                ) {
                     when (current) {
                         FeedStage.Loading -> FeedSkeleton(currentLayout, contentPadding)
                         FeedStage.Error -> FeedMessage(
