@@ -195,7 +195,7 @@ fun FilumNavHost(accountName: String?) {
         onProfile = { closeThen { accountName?.let(openUser) } },
         onSaved = { closeThen { accountName?.let { navigate(UserKey(it, "Saved")) } } },
         onAccount = { closeThen { navigate(AccountKey) } },
-        onLogin = { closeThen { launchRedditLogin(context, container.auth) } },
+        onLogin = { closeThen { scope.launch { launchRedditLogin(context, container.auth) } } },
     )
 
     ModalNavigationDrawer(

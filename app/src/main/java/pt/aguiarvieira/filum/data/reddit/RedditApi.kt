@@ -354,6 +354,7 @@ class RedditApi(private val http: RedditHttp, private val json: Json) {
             when (kind) {
                 SubmitKind.Self -> append("text", body.orEmpty())
                 SubmitKind.Link -> append("url", url.orEmpty())
+                SubmitKind.Image -> error("Image posts go through submitImage")
             }
             flairId?.let { append("flair_id", it) }
             flairText?.let { append("flair_text", it) }
