@@ -19,7 +19,9 @@ val ciVersionName = env("GITHUB_REF_NAME")
 android {
     namespace = "pt.aguiarvieira.filum"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
