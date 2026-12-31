@@ -24,6 +24,7 @@ sealed interface CommentNode {
         val vote: Vote,
         val isStickied: Boolean,
         val isEdited: Boolean = false,
+        val isSaved: Boolean = false,
         /** Media referenced from [body], keyed by Reddit media id (e.g. `giphy|abc`). */
         val media: Map<String, InlineMedia> = emptyMap(),
         val replies: List<CommentNode>,

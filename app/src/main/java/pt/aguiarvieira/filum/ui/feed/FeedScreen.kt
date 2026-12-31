@@ -35,7 +35,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
@@ -90,6 +92,8 @@ fun FeedScreen(
     /** Root feeds get a feed picker in the title; pushed feeds get a back arrow. */
     onSelectFeed: ((FeedTarget) -> Unit)? = null,
     onBack: (() -> Unit)? = null,
+    /** Logged in: "New post" FAB (into this subreddit when it is one). */
+    onSubmit: (() -> Unit)? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val motion = MaterialTheme.motionScheme
@@ -100,6 +104,17 @@ fun FeedScreen(
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        floatingActionButton = {
+            if (onSubmit != null) {
+                ExtendedFloatingActionButton(
+                    text = { Text("New post") },
+                    icon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                    onClick = onSubmit,
+                    // Shrinks to an icon once the title bar collapses (scrolling into the feed).
+                    expanded = scrollBehavior.state.collapsedFraction < 0.5f,
+                )
+            }
+        },
         topBar = {
             MediumFlexibleTopAppBar(
                 title = {

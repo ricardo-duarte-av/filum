@@ -76,6 +76,46 @@ object CommentTree {
         return transform(roots)
     }
 
+    /** Applies [transform] to the comment whose fullname matches, wherever it is. */
+    fun updateItem(
+        roots: List<CommentNode>,
+        fullname: String,
+        transform: (CommentNode.Item) -> CommentNode.Item,
+    ): List<CommentNode> {
+        var found = false
+        fun walk(nodes: List<CommentNode>): List<CommentNode> = nodes.map { node ->
+            when {
+                found || node !is CommentNode.Item -> node
+                node.fullname == fullname -> {
+                    found = true
+                    transform(node)
+                }
+                node.replies.isEmpty() -> node
+                else -> node.copy(replies = walk(node.replies))
+            }
+        }
+        return walk(roots)
+    }
+
+    /**
+     * Puts a new reply first under its parent: top level when [parentFullname] is the post, or
+     * under that comment, one level deeper. Returns null when the parent isn't loaded.
+     */
+    fun insertReply(
+        roots: List<CommentNode>,
+        postFullname: String,
+        parentFullname: String,
+        reply: CommentNode.Item,
+    ): List<CommentNode>? {
+        if (parentFullname == postFullname) return listOf(reply.copy(depth = 0)) + roots
+        var inserted = false
+        val updated = updateItem(roots, parentFullname) { parent ->
+            inserted = true
+            parent.copy(replies = listOf(reply.copy(depth = parent.depth + 1)) + parent.replies)
+        }
+        return updated.takeIf { inserted }
+    }
+
     /** First comment in [roots] (depth-first) whose id matches. */
     fun find(roots: List<CommentNode>, id: String): CommentNode.Item? {
         for (node in roots) {

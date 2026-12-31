@@ -32,16 +32,24 @@ data class RateLimit(
  */
 class RedditHttp(
     private val auth: RedditAuth,
-    json: Json,
-    userAgent: String,
+    private val json: Json,
+    private val userAgent: String,
     engine: HttpClient = HttpClient(),
+    /** An engine that doesn't follow redirects by itself (OkHttp follows them by default). */
+    noRedirectEngine: HttpClient = engine,
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val _rateLimit = MutableStateFlow(RateLimit())
     val rateLimit: StateFlow<RateLimit> = _rateLimit.asStateFlow()
 
-    val client: HttpClient = engine.config {
+    val client: HttpClient = build(engine, followRedirects = true)
+
+    /** Same auth and rate limiting, but 3xx responses come back as-is (to resolve share links). */
+    val noRedirectClient: HttpClient = build(noRedirectEngine, followRedirects = false)
+
+    private fun build(base: HttpClient, followRedirects: Boolean): HttpClient = base.config {
         expectSuccess = false
+        this.followRedirects = followRedirects
         install(ContentNegotiation) { json(json) }
         install(UserAgent) { agent = userAgent }
         install(HttpTimeout) {
@@ -51,10 +59,8 @@ class RedditHttp(
         defaultRequest {
             url(RedditAuth.OAUTH + "/")
         }
-    }
-
-    init {
-        client.plugin(HttpSend).intercept { request ->
+    }.also { built ->
+        built.plugin(HttpSend).intercept { request ->
             waitForWindow()
             request.headers[HttpHeaders.Authorization] = "bearer ${auth.accessToken()}"
             if (!request.url.parameters.contains("raw_json")) request.url.parameters.append("raw_json", "1")

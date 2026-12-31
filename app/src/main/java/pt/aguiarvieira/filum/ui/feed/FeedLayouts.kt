@@ -1,6 +1,9 @@
 package pt.aguiarvieira.filum.ui.feed
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,14 +49,15 @@ fun PostListLayout(
 ) {
     LazyColumn(state = state, contentPadding = contentPadding) {
         items(count = posts.itemCount, key = posts.itemKey { it.id }, contentType = { "post" }) { index ->
-            val post = posts[index] ?: return@items
+            val post = posts[index]?.let(actions.current) ?: return@items
             val shape = MaterialTheme.shapes.medium
             Surface(
-                onClick = { actions.onOpen(post) },
                 shape = shape,
                 modifier = Modifier
                     .padding(horizontal = 8.dp, vertical = 2.dp)
-                    .containerTransform(SharedKeys.postContainer(post.id), shape),
+                    .containerTransform(SharedKeys.postContainer(post.id), shape)
+                    .clip(shape)
+                    .postClicks(post, actions),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -68,7 +72,7 @@ fun PostListLayout(
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        PostStats(post)
+                        FeedPostActions(post, actions)
                     }
                     post.media?.let {
                         Thumbnail(
@@ -100,15 +104,16 @@ fun PostCardLayout(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(count = posts.itemCount, key = posts.itemKey { it.id }, contentType = { "post" }) { index ->
-            val post = posts[index] ?: return@items
+            val post = posts[index]?.let(actions.current) ?: return@items
             val shape = MaterialTheme.shapes.large
             ElevatedCard(
-                onClick = { actions.onOpen(post) },
                 shape = shape,
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .fillMaxWidth()
-                    .containerTransform(SharedKeys.postContainer(post.id), shape),
+                    .containerTransform(SharedKeys.postContainer(post.id), shape)
+                    .clip(shape)
+                    .postClicks(post, actions),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PostMetaLine(post, onOpenSubreddit = actions.onOpenSubreddit)
@@ -136,7 +141,7 @@ fun PostCardLayout(
                             .clip(MaterialTheme.shapes.medium),
                     )
                 }
-                PostStats(post, Modifier.padding(16.dp))
+                FeedPostActions(post, actions, Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), expanded = true)
             }
         }
         item(key = "footer", contentType = "footer") { PagingFooter(posts) }
@@ -160,13 +165,15 @@ fun PostGalleryLayout(
         modifier = Modifier.padding(horizontal = 8.dp),
     ) {
         items(count = posts.itemCount, key = posts.itemKey { it.id }, contentType = { "post" }) { index ->
-            val post = posts[index] ?: return@items
+            val post = posts[index]?.let(actions.current) ?: return@items
             val shape = MaterialTheme.shapes.large
             Surface(
-                onClick = { actions.onOpen(post) },
                 shape = shape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.containerTransform(SharedKeys.postContainer(post.id), shape),
+                modifier = Modifier
+                    .containerTransform(SharedKeys.postContainer(post.id), shape)
+                    .clip(shape)
+                    .postClicks(post, actions),
             ) {
                 val media = post.media
                 if (media != null) {
@@ -191,6 +198,24 @@ fun PostGalleryLayout(
         }
         item(key = "footer", span = StaggeredGridItemSpan.FullLine, contentType = "footer") { PagingFooter(posts) }
     }
+}
+
+/** Tap opens the post; long-press opens its action sheet (when the feed has one). */
+@Composable
+private fun Modifier.postClicks(post: Post, actions: PostActions): Modifier {
+    val haptics = LocalHapticFeedback.current
+    val menu = actions.onMenu
+    return combinedClickable(
+        onClickLabel = "Open post",
+        onLongClickLabel = if (menu != null) "Post actions" else null,
+        onLongClick = menu?.let { open ->
+            {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                open(post)
+            }
+        },
+        onClick = { actions.onOpen(post) },
+    )
 }
 
 /** Append-state footer: expressive loading indicator, retry, or end of feed. */

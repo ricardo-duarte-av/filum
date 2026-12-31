@@ -1,0 +1,129 @@
+package pt.aguiarvieira.filum.ui.actions
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.getSystemService
+import pt.aguiarvieira.filum.data.media.MediaActions
+import pt.aguiarvieira.filum.di.LocalAppContainer
+import pt.aguiarvieira.filum.model.Post
+import pt.aguiarvieira.filum.ui.markdown.openInCustomTab
+
+private enum class MenuStage { Sheet, Report, Delete, Done }
+
+/**
+ * Everything you can do with a post, as a bottom sheet (long-press in feeds, overflow in the post
+ * screen). Report and delete continue in a dialog; [onDismiss] runs once the whole flow is over.
+ */
+@Composable
+fun PostMenu(
+    post: Post,
+    username: String?,
+    onDismiss: () -> Unit,
+    onEdit: (Post) -> Unit,
+    onOpenSubreddit: ((String) -> Unit)? = null,
+    /** After a successful delete (the post screen closes itself). */
+    onDeleted: () -> Unit = {},
+    isHidden: Boolean = false,
+) {
+    val container = LocalAppContainer.current
+    val context = LocalContext.current
+    val interactions = container.interactions
+    var stage by remember { mutableStateOf(MenuStage.Sheet) }
+    LaunchedEffect(stage) { if (stage == MenuStage.Done) onDismiss() }
+    val isMine = username != null && username.equals(post.author, ignoreCase = true)
+    val link = MediaActions.permalink(post)
+
+    when (stage) {
+        MenuStage.Sheet -> ActionSheet(
+            title = post.title,
+            onDismiss = { stage = MenuStage.Done },
+            header = {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    VoteButtons(vote = post.vote, score = post.score, onVote = { interactions.votePost(post, it) })
+                    SaveToggle(saved = post.isSaved, onSavedChange = { interactions.setPostSaved(post, it) })
+                }
+            },
+            actions = buildList {
+                onOpenSubreddit?.let { open ->
+                    add(SheetAction("Go to r/${post.subreddit}", Icons.Rounded.Forum) { open(post.subreddit) })
+                }
+                add(SheetAction("Share", Icons.Rounded.Share) { shareText(context, post.title, link) })
+                add(SheetAction("Copy link", Icons.Rounded.ContentCopy) { copyText(context, "Link", link) })
+                add(SheetAction("Open in browser", Icons.AutoMirrored.Rounded.OpenInNew) { openInCustomTab(context, link) })
+                add(
+                    if (isHidden) {
+                        SheetAction("Unhide", Icons.Rounded.Visibility) { interactions.setPostHidden(post, hidden = false) }
+                    } else {
+                        SheetAction("Hide", Icons.Rounded.VisibilityOff) { interactions.setPostHidden(post, hidden = true) }
+                    },
+                )
+                if (isMine && post.url == null) add(SheetAction("Edit", Icons.Rounded.Edit) { onEdit(post) })
+                if (isMine) {
+                    add(SheetAction("Delete", Icons.Rounded.Delete, destructive = true) { stage = MenuStage.Delete })
+                } else {
+                    add(SheetAction("Report", Icons.Outlined.Flag, destructive = true) { stage = MenuStage.Report })
+                }
+            },
+        )
+        MenuStage.Report -> ReportDialog(
+            fullname = post.fullname,
+            subreddit = post.subreddit,
+            isComment = false,
+            onDismiss = { stage = MenuStage.Done },
+        )
+        MenuStage.Delete -> ConfirmDeleteDialog(
+            what = "post",
+            onDismiss = { stage = MenuStage.Done },
+            onConfirm = {
+                // App scope: this menu leaves the composition as soon as the dialog closes.
+                interactions.launchReporting {
+                    interactions.deletePost(post)
+                    container.messenger.show("Post deleted")
+                    onDeleted()
+                }
+            },
+        )
+        MenuStage.Done -> Unit
+    }
+}
+
+fun shareText(context: Context, subject: String, text: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(send, null))
+}
+
+fun copyText(context: Context, label: String, text: String) {
+    context.getSystemService<ClipboardManager>()?.setPrimaryClip(ClipData.newPlainText(label, text))
+}

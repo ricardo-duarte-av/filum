@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         WindowCompat.enableEdgeToEdge(window)
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handleOAuthRedirect(intent)
+        if (savedInstanceState == null) handleIntent(intent)
         setContent {
             CompositionLocalProvider(LocalAppContainer provides container) {
                 FilumTheme {
@@ -34,7 +34,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleOAuthRedirect(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data?.toString() ?: return
+        if (container.auth.isRedirect(uri)) {
+            handleOAuthRedirect(intent)
+        } else if (uri.startsWith("http://") || uri.startsWith("https://")) {
+            // reddit.com / redd.it / redgifs links opened from other apps.
+            container.links.offer(uri)
+        }
     }
 
     /** `pt.aguiarvieira.filum://oauth?...` coming back from the Custom Tab. */

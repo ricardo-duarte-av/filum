@@ -32,6 +32,10 @@ import pt.aguiarvieira.filum.ui.feed.FeedScreen
 import pt.aguiarvieira.filum.ui.feed.PostActions
 import pt.aguiarvieira.filum.ui.feed.obscureLabel
 import pt.aguiarvieira.filum.ui.post.PostDetailScreen
+import pt.aguiarvieira.filum.ui.post.CommentActions
+import pt.aguiarvieira.filum.ui.compose.ComposerScreen
+import pt.aguiarvieira.filum.navigation.ComposeMode
+import androidx.compose.foundation.text.input.TextFieldState
 import pt.aguiarvieira.filum.ui.setup.ClientSetupScreen
 import pt.aguiarvieira.filum.ui.theme.FilumTheme
 
@@ -87,6 +91,21 @@ class ScreenshotTests {
             onBack = {},
             rows = CommentTree.flatten(SampleComments.thread, SampleComments.collapsed),
             sort = CommentSort.Confidence,
+            selectedCommentId = SampleComments.thread.first().id,
+            commentActions = CommentActions(onSelect = {}, onVote = { _, _ -> }, onReply = {}, onSave = { _, _ -> }, onMore = {}),
+        )
+    }
+
+    @Test fun composer_light() = snap("composer_light", dark = false) {
+        ComposerScreen(
+            mode = ComposeMode.Reply,
+            contextAuthor = "photon_pilot",
+            contextText = "Spent the weekend shooting the harbour at blue hour. Which one is your favourite?",
+            text = TextFieldState("Number **three**, easily. The reflections are unreal.\n\n> blue hour"),
+            sending = false,
+            error = null,
+            onSend = {},
+            onBack = {},
         )
     }
 
@@ -149,7 +168,13 @@ class ScreenshotTests {
             sort = sort,
             time = time,
             onSortChange = { _, _ -> },
-            actions = PostActions(obscureLabel = { obscureLabel(it, ContentFilters(), revealed = false) }),
+            actions = PostActions(
+                obscureLabel = { obscureLabel(it, ContentFilters(), revealed = false) },
+                onVote = { _, _ -> },
+                onSave = { _, _ -> },
+                onMenu = {},
+            ),
+            onSubmit = if (pushed) ({}) else null,
             accountName = if (pushed) null else "filum",
             onOpenAccount = if (pushed) null else ({}),
             onSelectFeed = if (pushed) null else ({}),

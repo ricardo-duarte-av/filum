@@ -150,6 +150,8 @@ data class CommentDto(
     val stickied: Boolean = false,
     @SerialName("parent_id") val parentId: String = "",
     @SerialName("media_metadata") val mediaMetadata: Map<String, MediaMetadataDto>? = null,
+    /** `false` or the edit time in epoch seconds. */
+    val edited: JsonElement? = null,
 )
 
 /** "more": collapsed children, loaded via /api/morechildren (or a "continue thread" when count == 0). */

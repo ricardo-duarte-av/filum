@@ -1,6 +1,32 @@
 package pt.aguiarvieira.filum.navigation
 
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import pt.aguiarvieira.filum.di.LocalAppContainer
+import pt.aguiarvieira.filum.ui.account.launchRedditLogin
+import pt.aguiarvieira.filum.ui.compose.ComposerRoute
+import pt.aguiarvieira.filum.ui.submit.SubmitRoute
 import androidx.compose.material3.HorizontalSharedAxisNavigationTransitions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -54,13 +80,43 @@ fun FilumNavHost(accountName: String?) {
         if (backStack.isEmpty()) backStack.add(key) else backStack[0] = key
     }
 
-    val linkHandler: (RedditLink) -> Unit = { link ->
+    val container = LocalAppContainer.current
+    val scope = rememberCoroutineScope()
+    var resolving by remember { mutableStateOf(false) }
+
+    lateinit var linkHandler: (RedditLink) -> Unit
+    linkHandler = { link ->
         when (link) {
             is RedditLink.Subreddit -> openSubreddit(link.name)
             is RedditLink.Post -> navigate(PostKey(link.postId, link.commentId))
             is RedditLink.User -> openInCustomTab(context, "https://www.reddit.com/user/${link.name}")
             is RedditLink.External -> openInCustomTab(context, link.url)
+            is RedditLink.Image, is RedditLink.Redgifs -> linkMediaPost(link)?.let { post ->
+                container.posts.remember(post)
+                navigate(MediaKey(post.id))
+            }
+            // Share links and v.redd.it: ask Reddit where they point, then route the result.
+            is RedditLink.Redirect -> if (!resolving) {
+                resolving = true
+                scope.launch {
+                    val target = container.api.expand(link)
+                    resolving = false
+                    linkHandler(target)
+                }
+            }
         }
+    }
+
+    // Links from other apps (reddit.com, redd.it, redgifs…), taken once the host is up.
+    val pendingLink by container.links.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingLink) {
+        container.links.take()?.let { url -> linkHandler(RedditLink.parse(url)) }
+    }
+
+    val openCompose: (ComposeKey) -> Unit = { key -> navigate(key) }
+    val editPost: (Post) -> Unit = { post ->
+        container.drafts.seed("${ComposeMode.EditPost}:${post.fullname}", post.body.orEmpty())
+        navigate(ComposeKey(ComposeMode.EditPost, post.id, post.fullname))
     }
 
     val openMedia: (Post, String) -> Unit = { post, origin ->
@@ -72,6 +128,27 @@ fun FilumNavHost(accountName: String?) {
         }
     }
 
+    val snackbars = remember { SnackbarHostState() }
+    LaunchedEffect(container.messenger) {
+        container.messenger.messages.collect { message ->
+            launch {
+                val result = snackbars.showSnackbar(
+                    message = message.text,
+                    actionLabel = when {
+                        message.offerLogin -> "Log in"
+                        else -> message.actionLabel
+                    },
+                    withDismissAction = message.offerLogin || message.actionLabel != null,
+                    duration = SnackbarDuration.Short,
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    if (message.offerLogin) launchRedditLogin(context, container.auth) else message.onAction?.invoke()
+                }
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
     SharedTransitionLayout {
         CompositionLocalProvider(
             LocalSharedTransitionScope provides this,
@@ -119,6 +196,8 @@ fun FilumNavHost(accountName: String?) {
                                     null
                                 },
                                 onBack = if (isRoot) null else pop,
+                                onEditPost = editPost,
+                                onSubmit = if (accountName != null) ({ navigate(SubmitKey(key.subreddit?.takeIf { FeedTarget.of(it) is FeedTarget.Subreddit })) }) else null,
                             )
                         }
                     }
@@ -135,6 +214,7 @@ fun FilumNavHost(accountName: String?) {
                                 onOpenThread = { postId, commentId -> navigate(PostKey(postId, commentId)) },
                                 useContainerTransform = key.focusCommentId == null,
                                 onOpenMedia = { post -> openMedia(post, "detail") },
+                                onCompose = openCompose,
                             )
                         }
                     }
@@ -151,8 +231,36 @@ fun FilumNavHost(accountName: String?) {
                     entry<ClientSetupKey> {
                         Destination { ClientSetupRoute(onDone = pop, onBack = pop) }
                     }
+                    entry<ComposeKey> { key ->
+                        Destination { ComposerRoute(key = key, onDone = pop, onBack = pop) }
+                    }
+                    entry<SubmitKey> { key ->
+                        Destination {
+                            SubmitRoute(
+                                subreddit = key.subreddit,
+                                onPosted = { postId ->
+                                    // Replace the form with the new post.
+                                    backStack.remove(key)
+                                    navigate(PostKey(postId))
+                                },
+                                onBack = pop,
+                            )
+                        }
+                    }
                 },
             )
         }
+    }
+    SnackbarHost(
+        hostState = snackbars,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .imePadding()
+            .navigationBarsPadding()
+            .padding(bottom = 88.dp),
+    )
+    if (resolving) {
+        LoadingIndicator(Modifier.align(Alignment.Center).size(64.dp))
+    }
     }
 }

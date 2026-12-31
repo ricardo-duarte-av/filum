@@ -39,6 +39,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
 import pt.aguiarvieira.filum.model.Post
+import pt.aguiarvieira.filum.model.Vote
+import pt.aguiarvieira.filum.ui.actions.SaveToggle
+import pt.aguiarvieira.filum.ui.actions.VoteButtons
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import pt.aguiarvieira.filum.model.PostMedia
 import pt.aguiarvieira.filum.ui.motion.sharedMedia
 
@@ -58,6 +66,13 @@ data class PostActions(
     val onReveal: (Post) -> Unit = {},
     /** Opens the post's media full screen (or its link); null = tapping media opens the post. */
     val onOpenMedia: ((Post) -> Unit)? = null,
+    /** Applies local votes / saves on top of the paged data. */
+    val current: (Post) -> Post = { it },
+    /** Null = read-only (screenshots): no vote buttons, no menu. */
+    val onVote: ((Post, Vote) -> Unit)? = null,
+    val onSave: ((Post, Boolean) -> Unit)? = null,
+    /** Long-press / overflow: the post's action sheet. */
+    val onMenu: ((Post) -> Unit)? = null,
 ) {
     fun mediaClick(post: Post): (() -> Unit)? =
         onOpenMedia?.takeIf { post.mediaItems.isNotEmpty() }?.let { open -> { open(post) } }
@@ -123,6 +138,35 @@ private fun TagPill(text: String, container: Color, content: Color) {
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
             style = MaterialTheme.typography.labelSmallEmphasized,
         )
+    }
+}
+
+/**
+ * Feed footer: vote buttons, comment count and flair, plus save / more on cards. Falls back to the
+ * read-only [PostStats] when the feed has no vote handler.
+ */
+@Composable
+fun FeedPostActions(post: Post, actions: PostActions, modifier: Modifier = Modifier, expanded: Boolean = false) {
+    val onVote = actions.onVote
+    if (onVote == null) {
+        PostStats(post, modifier)
+        return
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        VoteButtons(vote = post.vote, score = post.score, onVote = { onVote(post, it) }, compact = !expanded)
+        StatChip(icon = { Icon(Icons.Outlined.ChatBubbleOutline, null, Modifier.size(16.dp)) }, text = formatCount(post.commentCount))
+        post.flair?.let { Box(Modifier.weight(1f, fill = false)) { FlairPill(it) } }
+        if (expanded) {
+            Spacer(Modifier.weight(1f))
+            actions.onSave?.let { save -> SaveToggle(saved = post.isSaved, onSavedChange = { save(post, it) }) }
+            actions.onMenu?.let { menu ->
+                IconButton(onClick = { menu(post) }, modifier = Modifier.size(IconButtonDefaults.smallContainerSize())) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = "More actions", Modifier.size(20.dp))
+                }
+            }
+        } else if (post.isSaved) {
+            Icon(Icons.Rounded.Bookmark, "Saved", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
+        }
     }
 }
 

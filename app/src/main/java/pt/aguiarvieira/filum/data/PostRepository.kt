@@ -25,6 +25,11 @@ class PostRepository(
 
     fun cached(postId: String): Post? = cache[postId]
 
+    /** Stores a post that didn't come from a feed (edits, or media opened from a bare link). */
+    fun remember(post: Post) {
+        cache[post.id] = post
+    }
+
     suspend fun feedPage(
         subreddit: String?,
         sort: FeedSort = FeedSort.Best,

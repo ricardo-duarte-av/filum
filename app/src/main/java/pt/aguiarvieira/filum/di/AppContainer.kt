@@ -7,6 +7,13 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.UserAgent
 import pt.aguiarvieira.filum.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import pt.aguiarvieira.filum.data.DraftStore
+import pt.aguiarvieira.filum.data.InteractionRepository
+import pt.aguiarvieira.filum.data.LinkInbox
+import pt.aguiarvieira.filum.data.Messenger
 import pt.aguiarvieira.filum.data.PostRepository
 import pt.aguiarvieira.filum.data.SettingsRepository
 import pt.aguiarvieira.filum.data.media.MediaResolver
@@ -38,10 +45,28 @@ class AppContainer(context: Context) {
         json = json,
     )
 
-    val http = RedditHttp(auth = auth, json = json, userAgent = userAgent, engine = engine)
+    /** OkHttp follows redirects on its own; share-link resolution needs to see them. */
+    private val noRedirectEngine = HttpClient(OkHttp) {
+        followRedirects = false
+        engine {
+            config {
+                followRedirects(false)
+                followSslRedirects(false)
+            }
+        }
+    }
+
+    val http = RedditHttp(auth = auth, json = json, userAgent = userAgent, engine = engine, noRedirectEngine = noRedirectEngine)
     val api = RedditApi(http, json)
     val posts = PostRepository(api, json)
     val settings = SettingsRepository(context)
+
+    /** Outlives screens: writes started from a closing sheet or dialog still finish. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val messenger = Messenger()
+    val interactions = InteractionRepository(api, auth, posts, json, messenger, appScope)
+    val drafts = DraftStore()
+    val links = LinkInbox()
 
     /** Third-party media hosts (redgifs, streamable): plain client, no Reddit credentials. */
     private val mediaHttp = engine.config {

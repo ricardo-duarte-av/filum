@@ -28,6 +28,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import pt.aguiarvieira.filum.data.ContentFilters
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -52,6 +58,12 @@ fun AccountRoute(onBack: () -> Unit, onChangeClient: () -> Unit) {
     val state by container.auth.state.collectAsStateWithLifecycle(initialValue = null)
     val rateLimit by container.http.rateLimit.collectAsStateWithLifecycle()
     val filters by container.settings.contentFilters.collectAsStateWithLifecycle(initialValue = ContentFilters())
+    // Re-read when coming back from the system settings page.
+    var linkStatus by remember { mutableStateOf(LinkHandling.status(context)) }
+    LifecycleResumeEffect(Unit) {
+        linkStatus = LinkHandling.status(context)
+        onPauseOrDispose { }
+    }
 
     AccountScreen(
         username = state?.username,
@@ -64,6 +76,8 @@ fun AccountRoute(onBack: () -> Unit, onChangeClient: () -> Unit) {
         filters = filters,
         onBlurNsfwChange = { scope.launch { container.settings.setBlurNsfw(it) } },
         onBlurSpoilersChange = { scope.launch { container.settings.setBlurSpoilers(it) } },
+        linkStatus = linkStatus,
+        onOpenLinkSettings = { LinkHandling.openSettings(context) },
     )
 }
 
@@ -80,6 +94,8 @@ fun AccountScreen(
     filters: ContentFilters = ContentFilters(),
     onBlurNsfwChange: (Boolean) -> Unit = {},
     onBlurSpoilersChange: (Boolean) -> Unit = {},
+    linkStatus: LinkHandlingStatus? = null,
+    onOpenLinkSettings: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -175,6 +191,27 @@ fun AccountScreen(
                 leadingContent = { Icon(Icons.Rounded.VisibilityOff, contentDescription = null) },
                 trailingContent = { Switch(checked = filters.blurSpoilers, onCheckedChange = onBlurSpoilersChange) },
             ) { Text("Blur spoilers") }
+            Text(
+                "Links",
+                style = MaterialTheme.typography.titleSmallEmphasized,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 24.dp, top = 16.dp),
+            )
+            ListItem(
+                onClick = onOpenLinkSettings,
+                leadingContent = { Icon(Icons.Rounded.Link, contentDescription = null) },
+                supportingContent = {
+                    Text(
+                        when {
+                            linkStatus == null -> "Choose which links Filum opens"
+                            linkStatus.allEnabled -> "On: reddit.com, redd.it and redgifs links open here"
+                            linkStatus.enabled == 0 -> "Off: Android needs you to allow it. Tap, then Add link and tick them all"
+                            else -> "${linkStatus.enabled} of ${linkStatus.total} link types allowed. Tap to add the rest"
+                        },
+                    )
+                },
+                trailingContent = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null) },
+            ) { Text("Open Reddit links in Filum") }
         }
     }
 }

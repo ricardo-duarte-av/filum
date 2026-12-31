@@ -353,7 +353,7 @@ private fun ViewerCaption(title: String, caption: String?, subreddit: String) {
             Text(it, style = MaterialTheme.typography.bodyLarge, color = Color.White, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
         Text(
-            "r/$subreddit · $title",
+            if (subreddit.isBlank()) title else "r/$subreddit · $title",
             style = MaterialTheme.typography.labelLarge,
             color = Color.White.copy(alpha = 0.75f),
             maxLines = 2,

@@ -12,7 +12,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import androidx.paging.filter
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pt.aguiarvieira.filum.data.ContentFilters
@@ -32,6 +34,7 @@ class FeedViewModel(
     val feed: FeedTarget,
     private val repository: PostRepository,
     private val settings: SettingsRepository,
+    hidden: Flow<Set<String>> = kotlinx.coroutines.flow.flowOf(emptySet()),
 ) : ViewModel() {
 
     private val _sort = MutableStateFlow(SortSelection(if (feed is FeedTarget.Home) FeedSort.Best else FeedSort.Hot))
@@ -54,6 +57,8 @@ class FeedViewModel(
             ).flow
         }
         .cachedIn(viewModelScope)
+        // Hidden / deleted posts drop out without refetching the feed.
+        .combine(hidden) { data, hiddenNames -> if (hiddenNames.isEmpty()) data else data.filter { it.fullname !in hiddenNames } }
 
     /** Null until the remembered layout has been read (avoids a layout flash on open). */
     val layout: StateFlow<FeedLayout?> = settings.layoutFor(feed.id)

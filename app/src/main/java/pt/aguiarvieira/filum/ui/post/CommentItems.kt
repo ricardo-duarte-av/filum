@@ -6,7 +6,21 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.automirrored.rounded.Reply
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import pt.aguiarvieira.filum.ui.actions.SaveToggle
+import pt.aguiarvieira.filum.ui.actions.VoteButtons
+import pt.aguiarvieira.filum.ui.actions.voteColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,38 +89,101 @@ private fun Threaded(depth: Int, modifier: Modifier = Modifier, content: @Compos
     }
 }
 
+/** What a comment's action bar can do; null in read-only contexts (screenshots, previews). */
+@Immutable
+data class CommentActions(
+    val onSelect: (CommentNode.Item) -> Unit,
+    val onVote: (CommentNode.Item, Vote) -> Unit,
+    val onReply: (CommentNode.Item) -> Unit,
+    val onSave: (CommentNode.Item, Boolean) -> Unit,
+    val onMore: (CommentNode.Item) -> Unit,
+)
+
+/**
+ * A comment. Tap opens its action bar (vote, reply, save, more); long-press or tapping the author
+ * line collapses the thread under it.
+ */
 @Composable
 fun CommentItem(
     row: CommentRow,
     onToggleCollapse: (String) -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    actions: CommentActions? = null,
 ) {
     val comment = row.node as? CommentNode.Item ?: return
+    val motion = MaterialTheme.motionScheme
+    val background by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+        motion.defaultEffectsSpec(),
+        label = "comment-selected",
+    )
     Threaded(comment.depth, modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onToggleCollapse(comment.id) }
+                .clip(MaterialTheme.shapes.medium)
+                .background(background)
+                .combinedClickable(
+                    onClickLabel = if (actions != null) "Show actions" else "Collapse",
+                    onLongClickLabel = "Collapse",
+                    onLongClick = { onToggleCollapse(comment.id) },
+                    onClick = { if (actions != null && !row.isCollapsed) actions.onSelect(comment) else onToggleCollapse(comment.id) },
+                )
                 .semantics { stateDescription = if (row.isCollapsed) "Collapsed" else "Expanded" }
-                .padding(vertical = 10.dp),
+                .padding(vertical = 10.dp, horizontal = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            CommentHeader(comment, row)
+            CommentHeader(comment, row, onClick = { onToggleCollapse(comment.id) })
             AnimatedVisibility(
                 visible = !row.isCollapsed,
-                enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+                exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
             ) {
                 RedditMarkdown(comment.body, media = comment.media)
+            }
+            if (actions != null) {
+                AnimatedVisibility(
+                    visible = selected && !row.isCollapsed,
+                    enter = expandVertically(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
+                    exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+                ) {
+                    CommentActionBar(comment, actions)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CommentHeader(comment: CommentNode.Item, row: CommentRow) {
+private fun CommentActionBar(comment: CommentNode.Item, actions: CommentActions) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        VoteButtons(
+            vote = comment.vote,
+            score = comment.score,
+            scoreHidden = comment.scoreHidden,
+            onVote = { actions.onVote(comment, it) },
+            compact = true,
+        )
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = { actions.onReply(comment) }, modifier = Modifier.size(IconButtonDefaults.extraSmallContainerSize())) {
+            Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = "Reply", Modifier.size(18.dp))
+        }
+        SaveToggle(saved = comment.isSaved, onSavedChange = { actions.onSave(comment, it) }, compact = true)
+        IconButton(onClick = { actions.onMore(comment) }, modifier = Modifier.size(IconButtonDefaults.extraSmallContainerSize())) {
+            Icon(Icons.Rounded.MoreVert, contentDescription = "More actions", Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun CommentHeader(comment: CommentNode.Item, row: CommentRow, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(
+        modifier = Modifier.clickable(onClickLabel = if (row.isCollapsed) "Expand" else "Collapse", onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         Text(
             comment.author,
             style = MaterialTheme.typography.labelLargeEmphasized,
@@ -141,19 +218,21 @@ private fun CommentHeader(comment: CommentNode.Item, row: CommentRow) {
                 Icons.Rounded.ArrowUpward,
                 contentDescription = null,
                 modifier = Modifier.size(14.dp),
-                tint = when (comment.vote) {
-                    Vote.Up -> c.primary
-                    Vote.Down -> c.error
-                    Vote.None -> c.onSurfaceVariant
-                },
+                tint = voteColor(comment.vote),
             )
             Text(
                 if (comment.scoreHidden) "–" else formatCount(comment.score),
                 style = MaterialTheme.typography.labelMedium,
-                color = c.onSurfaceVariant,
+                color = if (comment.vote == Vote.None) c.onSurfaceVariant else voteColor(comment.vote),
             )
         }
-        Text("· ${comment.ageLabel}", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+        Text(
+            "· ${comment.ageLabel}" + if (comment.isEdited) " · edited" else "",
+            style = MaterialTheme.typography.labelMedium,
+            color = c.onSurfaceVariant,
+            maxLines = 1,
+        )
+        if (comment.isSaved) Icon(Icons.Rounded.Bookmark, "Saved", Modifier.size(14.dp), tint = c.secondary)
         if (row.isCollapsed && row.hiddenCount > 0) {
             Badge("+${row.hiddenCount}", c.secondaryContainer, c.onSecondaryContainer)
         }

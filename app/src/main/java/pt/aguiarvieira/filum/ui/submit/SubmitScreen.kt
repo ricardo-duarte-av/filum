@@ -1,0 +1,227 @@
+package pt.aguiarvieira.filum.ui.submit
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
+import pt.aguiarvieira.filum.data.reddit.SubmitKind
+import pt.aguiarvieira.filum.di.LocalAppContainer
+import pt.aguiarvieira.filum.ui.account.launchRedditLogin
+import pt.aguiarvieira.filum.ui.compose.FormattingBar
+import pt.aguiarvieira.filum.ui.compose.MarkdownEditor
+import pt.aguiarvieira.filum.ui.compose.WritePreviewSwitch
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SubmitRoute(subreddit: String?, onPosted: (postId: String) -> Unit, onBack: () -> Unit) {
+    val container = LocalAppContainer.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val vm = viewModel(key = "submit:${subreddit.orEmpty()}") {
+        SubmitViewModel(subreddit, container.api, container.interactions, container.drafts)
+    }
+    val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.createdPostId) { state.createdPostId?.let(onPosted) }
+    var preview by rememberSaveable { mutableStateOf(false) }
+    val busy = state.sending
+    val motion = MaterialTheme.motionScheme
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("New post") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.Rounded.Close, contentDescription = "Close (draft is kept)") }
+                },
+                actions = {
+                    Button(onClick = vm::send, enabled = !busy, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(end = 8.dp)) {
+                        if (busy) LoadingIndicator(Modifier.size(20.dp)) else Icon(Icons.AutoMirrored.Rounded.Send, null, Modifier.size(18.dp))
+                        Text("  Post")
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (state.kind == SubmitKind.Self) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.imePadding()) {
+                    Column(Modifier.navigationBarsPadding()) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        FormattingBar(vm.body, enabled = !preview && !busy, modifier = Modifier.padding(horizontal = 4.dp))
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedTextField(
+                state = vm.subreddit,
+                label = { Text("Community") },
+                prefix = { Text("r/") },
+                enabled = !busy,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            KindSwitch(state.kind, onKindChange = vm::setKind)
+            OutlinedTextField(
+                state = vm.title,
+                label = { Text("Title") },
+                enabled = !busy,
+                supportingText = { Text("${vm.title.text.length}/${SubmitViewModel.TITLE_MAX}") },
+                isError = vm.title.text.length > SubmitViewModel.TITLE_MAX,
+                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
+                textStyle = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            AnimatedContent(
+                targetState = state.kind,
+                label = "submit-kind",
+                transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
+            ) { kind ->
+                when (kind) {
+                    SubmitKind.Self -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            WritePreviewSwitch(preview, onPreviewChange = { preview = it })
+                        }
+                        MarkdownEditor(vm.body, preview = preview, label = "Text (optional)", enabled = !busy)
+                    }
+                    SubmitKind.Link -> OutlinedTextField(
+                        state = vm.url,
+                        label = { Text("Link") },
+                        placeholder = { Text("https://") },
+                        enabled = !busy,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            if (state.flairsLoading || state.flairs.isNotEmpty()) {
+                Text("Flair", style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary)
+                if (state.flairsLoading) {
+                    LoadingIndicator(Modifier.size(32.dp))
+                } else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.flairs.forEach { flair ->
+                            val selected = state.flair?.id == flair.id
+                            FilterChip(
+                                selected = selected,
+                                onClick = { vm.setFlair(if (selected) null else flair) },
+                                label = { Text(flair.text.ifBlank { "(no text)" }) },
+                                leadingIcon = if (selected) ({ Icon(Icons.Rounded.Check, null, Modifier.size(18.dp)) }) else null,
+                            )
+                        }
+                    }
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = state.nsfw, onClick = { vm.setNsfw(!state.nsfw) }, label = { Text("NSFW") })
+                FilterChip(selected = state.spoiler, onClick = { vm.setSpoiler(!state.spoiler) }, label = { Text("Spoiler") })
+            }
+            ListItem(
+                onClick = { vm.setSendReplies(!state.sendReplies) },
+                trailingContent = { Switch(checked = state.sendReplies, onCheckedChange = vm::setSendReplies) },
+                supportingContent = { Text("Get inbox notifications for comments") },
+            ) { Text("Send replies to my inbox") }
+            AnimatedVisibility(visible = state.error != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                    if (state.needsLogin) {
+                        TextButton(onClick = { scope.launch { launchRedditLogin(context, container.auth) } }) { Text("Log in") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KindSwitch(kind: SubmitKind, onKindChange: (SubmitKind) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween), modifier = Modifier.fillMaxWidth()) {
+        ToggleButton(
+            checked = kind == SubmitKind.Self,
+            onCheckedChange = { onKindChange(SubmitKind.Self) },
+            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+            modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.Notes, contentDescription = null)
+            Text("  Text")
+        }
+        ToggleButton(
+            checked = kind == SubmitKind.Link,
+            onCheckedChange = { onKindChange(SubmitKind.Link) },
+            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+        ) {
+            Icon(Icons.Rounded.Link, contentDescription = null)
+            Text("  Link")
+        }
+    }
+}

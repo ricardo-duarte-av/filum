@@ -32,8 +32,8 @@ A Reddit client for Android, written in Kotlin with Jetpack Compose and designed
 | **M2** | Feeds | Home / Popular / All / subreddit feeds with Paging 3, sort + time filters, per-feed layout memory, Coil 3 previews (Reddit `preview` resolutions), NSFW & spoiler blur, pull-to-refresh |
 | **M3** | Post & comments | Threaded, collapsible comments, Reddit markdown rendering, "load more" / "continue this thread", comment sorts, OP/mod/admin highlights |
 | **M4** | Media | Zoomable image viewer with shared element entry, Reddit galleries, v.redd.it (DASH/HLS) + GIFs via Media3, imgur/redgifs/streamable resolution, download & share |
-| **M5** | Interactions | Vote, save, hide, report; reply/edit/delete; submit text/link/image posts; flair selection |
-| **M6** | Navigation & discovery | Subscriptions drawer / rail, search (posts, subreddits, users), user profiles, inbox & messages, multireddits, deep links (`reddit.com` / `redd.it`) |
+| **M5** | Interactions | Vote, save, hide, report; reply/edit/delete with a markdown composer; submit text/link posts with flair; open reddit.com / redd.it / v.redd.it / redgifs links from other apps |
+| **M6** | Navigation & discovery | Subscriptions drawer / rail, search (posts, subreddits, users), user profiles, inbox & messages, multireddits, image post upload |
 | **M7** | Polish & release | Settings, multiple accounts, adaptive list-detail layouts (tablets/foldables), Room offline cache, accessibility pass, baseline profiles, release notes |
 
 ## Reddit API setup
@@ -47,6 +47,13 @@ No credentials ship in the APK. On first launch Filum asks for your own Reddit a
    **web app** also needs its secret (script apps only let their developers log in).
 2. Enter the client ID (and secret, if any) in Filum. They are verified against Reddit and stored
    encrypted with an Android Keystore key. You can change them later from the account screen.
+
+### Opening Reddit links in Filum
+
+Filum registers for `reddit.com` (posts, subreddits, galleries, share links), `redd.it`,
+`v.redd.it`, `i.redd.it` and `redgifs.com/watch` links. Android only lets an app verify domains it
+owns, so these links keep opening in the browser until you allow them: **Account → Open Reddit
+links in Filum** (or Settings → Apps → Filum → Open by default → Add link) and tick every domain.
 
 ## CI
 

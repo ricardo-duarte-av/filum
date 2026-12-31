@@ -29,7 +29,7 @@ object MediaActions {
             else -> url.substringBefore('?').substringAfterLast('.', "jpg").lowercase().take(4).ifBlank { "jpg" }
         }
         val name = buildString {
-            append(post.subreddit).append('_').append(post.id)
+            append(post.subreddit.ifBlank { "filum" }).append('_').append(post.id)
             if (post.mediaItems.size > 1) append('_').append(index + 1)
             append('.').append(ext)
         }
@@ -65,5 +65,7 @@ object MediaActions {
         context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    fun permalink(post: Post): String = "https://www.reddit.com${post.permalink}"
+    /** The post on reddit.com; media opened from a bare link falls back to that link. */
+    fun permalink(post: Post): String =
+        if (post.permalink.isBlank()) post.url.orEmpty() else "https://www.reddit.com${post.permalink}"
 }

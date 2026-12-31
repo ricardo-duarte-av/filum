@@ -16,12 +16,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -53,6 +51,9 @@ import pt.aguiarvieira.filum.data.reddit.CommentSort
 import pt.aguiarvieira.filum.data.rowKey
 import pt.aguiarvieira.filum.model.CommentNode
 import pt.aguiarvieira.filum.model.Post
+import pt.aguiarvieira.filum.model.Vote
+import pt.aguiarvieira.filum.ui.actions.SaveToggle
+import pt.aguiarvieira.filum.ui.actions.VoteButtons
 import pt.aguiarvieira.filum.ui.feed.MediaPreview
 import pt.aguiarvieira.filum.ui.feed.PostMetaLine
 import pt.aguiarvieira.filum.ui.feed.PostStats
@@ -81,6 +82,12 @@ fun PostDetailScreen(
     onViewAllComments: () -> Unit = {},
     onOpenSubreddit: ((String) -> Unit)? = null,
     onOpenMedia: ((Post) -> Unit)? = null,
+    onVote: (Vote) -> Unit = {},
+    onSave: (Boolean) -> Unit = {},
+    onReply: () -> Unit = {},
+    onMore: () -> Unit = {},
+    selectedCommentId: String? = null,
+    commentActions: CommentActions? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val motion = MaterialTheme.motionScheme
@@ -185,7 +192,13 @@ fun PostDetailScreen(
                             fadeOutSpec = motion.fastEffectsSpec(),
                         )
                         when (val node = row.node) {
-                            is CommentNode.Item -> CommentItem(row, onToggleCollapse, itemModifier)
+                            is CommentNode.Item -> CommentItem(
+                                row = row,
+                                onToggleCollapse = onToggleCollapse,
+                                modifier = itemModifier,
+                                selected = node.id == selectedCommentId,
+                                actions = commentActions,
+                            )
                             is CommentNode.More -> MoreItem(
                                 more = node,
                                 loading = rowKey(node) in loadingMore,
@@ -197,18 +210,23 @@ fun PostDetailScreen(
                     }
                 }
             }
+            // M3 Expressive floating toolbar with the primary action (reply) as its FAB.
             HorizontalFloatingToolbar(
                 expanded = true,
+                floatingActionButton = {
+                    FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onReply) {
+                        Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = "Reply to post")
+                    }
+                },
+                colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(bottom = 16.dp),
             ) {
-                IconButton(onClick = {}) { Icon(Icons.Rounded.ArrowUpward, contentDescription = "Upvote") }
-                IconButton(onClick = {}) { Icon(Icons.Rounded.ArrowDownward, contentDescription = "Downvote") }
-                IconButton(onClick = {}) { Icon(Icons.Outlined.BookmarkBorder, contentDescription = "Save") }
-                IconButton(onClick = {}) { Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = "Reply") }
-                IconButton(onClick = {}) { Icon(Icons.Rounded.Share, contentDescription = "Share") }
+                VoteButtons(vote = post.vote, score = post.score, onVote = onVote)
+                SaveToggle(saved = post.isSaved, onSavedChange = onSave)
+                IconButton(onClick = onMore) { Icon(Icons.Rounded.MoreVert, contentDescription = "More actions") }
             }
         }
     }

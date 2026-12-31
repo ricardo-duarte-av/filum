@@ -176,9 +176,17 @@ private fun CommentDto.toNode(json: Json, nowEpochSec: Long): CommentNode.Item {
         flair = authorFlairText?.takeIf { it.isNotBlank() },
         vote = likes.toVote(),
         isStickied = stickied,
+        isEdited = edited.isEdited(),
+        isSaved = saved,
         media = mediaMetadata.toInlineMedia(),
         replies = repliesListing?.toCommentTree(json, nowEpochSec).orEmpty(),
     )
+}
+
+/** Reddit's `edited` is `false` or a timestamp. */
+private fun kotlinx.serialization.json.JsonElement?.isEdited(): Boolean {
+    val primitive = this as? kotlinx.serialization.json.JsonPrimitive ?: return false
+    return primitive.content != "false" && primitive.content != "0"
 }
 
 private fun MoreDto.toNode() = CommentNode.More(
