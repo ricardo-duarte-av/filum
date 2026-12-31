@@ -42,7 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -95,7 +95,10 @@ fun FeedScreen(
     /** Logged in: "New post" FAB (into this subreddit when it is one). */
     onSubmit: (() -> Unit)? = null,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // Single-row bar that hides on scroll down and returns on any scroll up: it's always fully
+    // shown at the top of the feed, so pull-to-refresh gets the drag straight away (a collapsing
+    // two-row bar fought it for the same gesture).
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val motion = MaterialTheme.motionScheme
     var showSort by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -110,13 +113,13 @@ fun FeedScreen(
                     text = { Text("New post") },
                     icon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                     onClick = onSubmit,
-                    // Shrinks to an icon once the title bar collapses (scrolling into the feed).
+                    // Shrinks to an icon while the title bar is scrolled away.
                     expanded = scrollBehavior.state.collapsedFraction < 0.5f,
                 )
             }
         },
         topBar = {
-            MediumFlexibleTopAppBar(
+            TopAppBar(
                 title = {
                     if (onSelectFeed != null) FeedPicker(feed, onSelectFeed) else Text(feed.title)
                 },
