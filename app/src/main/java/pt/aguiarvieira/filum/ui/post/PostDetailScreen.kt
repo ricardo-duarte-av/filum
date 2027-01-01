@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import pt.aguiarvieira.filum.ui.common.ModDetails
 import pt.aguiarvieira.filum.data.media.MediaActions
 import pt.aguiarvieira.filum.ui.markdown.openInCustomTab
 import pt.aguiarvieira.filum.ui.markdown.RedditLink
@@ -292,6 +293,7 @@ private fun PostHeader(post: Post, onOpenSubreddit: ((String) -> Unit)?, onOpenM
                 onClick = post.crosspostId?.let { id -> { openLink(RedditLink.Post(id)) } },
             )
         }
+        ModDetails(post.mod, Modifier.fillMaxWidth())
         when {
             post.isArchived -> NoticeRow(Icons.Rounded.Inventory2, "Archived: no new votes or comments")
             post.isLocked -> NoticeRow(Icons.Rounded.Lock, "Locked: no new comments")

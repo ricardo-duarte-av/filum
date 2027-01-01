@@ -30,6 +30,13 @@ class CommunityRepository(
     /** Null until loaded; sorted by name. Empty when logged out. */
     val subscriptions: StateFlow<List<Community>?> = _subscriptions.asStateFlow()
 
+    private val _moderated = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Lower-case names of the subreddits the user moderates. */
+    val moderated: StateFlow<Set<String>> = _moderated.asStateFlow()
+
+    fun isModerator(subreddit: String): Boolean = subreddit.lowercase() in _moderated.value
+
     private val _customFeeds = MutableStateFlow<List<CustomFeed>>(emptyList())
     val customFeeds: StateFlow<List<CustomFeed>> = _customFeeds.asStateFlow()
 
@@ -39,6 +46,7 @@ class CommunityRepository(
     /** Reloads every subscribed community (100 per page) and custom feed. */
     suspend fun refresh(loggedIn: Boolean) = refreshLock.withLock {
         if (!loggedIn) {
+            _moderated.value = emptySet()
             _subscriptions.value = emptyList()
             _customFeeds.value = emptyList()
             return@withLock
@@ -54,6 +62,18 @@ class CommunityRepository(
         } while (after != null && pages < MAX_PAGES)
         all.forEach { about[it.name.lowercase()] = it.copy(isSubscribed = true) }
         _subscriptions.value = all.map { it.copy(isSubscribed = true) }.sortedBy { it.name.lowercase() }
+        _moderated.value = runCatching {
+            val names = mutableSetOf<String>()
+            var modAfter: String? = null
+            var modPages = 0
+            do {
+                val listing = api.moderatedSubreddits(modAfter)
+                listing.data.children.toCommunities(json).forEach { names += it.name.lowercase() }
+                modAfter = listing.data.after
+                modPages++
+            } while (modAfter != null && modPages < MAX_PAGES)
+            names
+        }.getOrDefault(_moderated.value)
         _customFeeds.value = runCatching {
             api.myMultis()
                 .filter { it.kind == "LabeledMulti" }

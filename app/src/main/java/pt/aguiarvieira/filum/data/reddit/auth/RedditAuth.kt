@@ -224,6 +224,10 @@ class RedditAuth(
         return buf.joinToString("") { "%02x".format(it) }
     }
 
+    /** Whether the logged-in token was granted [scope] (older logins predate the moderation scopes). */
+    suspend fun hasScope(scope: String): Boolean =
+        state.first().user?.scope?.split(' ', ',')?.contains(scope) == true
+
     companion object {
         const val WWW = "https://www.reddit.com"
         const val OAUTH = "https://oauth.reddit.com"
@@ -231,6 +235,8 @@ class RedditAuth(
         val SCOPES = listOf(
             "identity", "read", "mysubreddits", "subscribe", "vote", "save", "submit", "edit",
             "history", "privatemessages", "report", "flair", "wikiread", "account",
+            // Moderation: approve/remove/lock/pin/distinguish, and post flair on others' posts.
+            "modposts", "modflair",
         )
     }
 }

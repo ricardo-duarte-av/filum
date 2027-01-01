@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import pt.aguiarvieira.filum.ui.actions.commentModActions
+import androidx.compose.material.icons.rounded.Shield
 import pt.aguiarvieira.filum.ui.actions.ConfirmBlockDialog
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.automirrored.rounded.Reply
@@ -76,6 +78,7 @@ fun PostRoute(
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val overrides by interactions.overrides.collectAsStateWithLifecycle()
+    val moderated by container.communities.moderated.collectAsStateWithLifecycle()
     val hidden by interactions.hidden.collectAsStateWithLifecycle()
     val auth by container.auth.state.collectAsStateWithLifecycle(initialValue = null)
     val username = auth?.username
@@ -196,11 +199,18 @@ fun PostRoute(
             },
             onDelete = { vm.deleteComment(menuComment) },
             onBlock = if (username != null) ({ interactions.launchReporting { interactions.blockUser(menuComment.author) } }) else null,
+            modActions = if (username != null && post.subreddit.lowercase() in moderated) {
+                commentModActions(menuComment, username, container.api) { done, change, call ->
+                    vm.moderateComment(menuComment, done, change, call)
+                }
+            } else {
+                null
+            },
         )
     }
 }
 
-private enum class CommentMenuStage { Sheet, Report, Delete, Block, Done }
+private enum class CommentMenuStage { Sheet, Report, Delete, Block, Mod, Done }
 
 @Composable
 private fun CommentMenu(
@@ -214,6 +224,8 @@ private fun CommentMenu(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onBlock: (() -> Unit)? = null,
+    /** Set when the user moderates the subreddit. */
+    modActions: List<SheetAction>? = null,
 ) {
     val context = LocalContext.current
     var stage by remember { mutableStateOf(CommentMenuStage.Sheet) }
@@ -235,7 +247,8 @@ private fun CommentMenu(
                 }
             },
             actions = buildList {
-                if (!deleted && post.canReply) add(SheetAction("Reply", Icons.AutoMirrored.Rounded.Reply, onClick = onReply))
+                if (modActions != null) add(SheetAction("Moderate", Icons.Rounded.Shield) { stage = CommentMenuStage.Mod })
+                if (!deleted && post.canReply && !comment.isLocked) add(SheetAction("Reply", Icons.AutoMirrored.Rounded.Reply, onClick = onReply))
                 add(SheetAction("Share", Icons.Rounded.Share) { shareText(context, post.title, link) })
                 add(SheetAction("Copy link", Icons.Rounded.Link) { copyText(context, "Link", link) })
                 add(SheetAction("Copy text", Icons.Rounded.ContentCopy) { copyText(context, "Comment", comment.body) })
@@ -260,6 +273,11 @@ private fun CommentMenu(
             what = "comment",
             onConfirm = onDelete,
             onDismiss = { stage = CommentMenuStage.Done },
+        )
+        CommentMenuStage.Mod -> ActionSheet(
+            title = "Moderate u/${comment.author}'s comment",
+            onDismiss = { stage = CommentMenuStage.Done },
+            actions = modActions.orEmpty(),
         )
         CommentMenuStage.Block -> ConfirmBlockDialog(
             name = comment.author,

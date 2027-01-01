@@ -121,6 +121,26 @@ class PostViewModel(
         }
     }
 
+    /** A moderator action: shows [change] at once, calls Reddit, and rolls back if it refuses. */
+    fun moderateComment(
+        comment: CommentNode.Item,
+        done: String?,
+        change: (CommentNode.Item) -> CommentNode.Item,
+        call: suspend () -> Unit,
+    ) {
+        updateComment(comment.fullname, change)
+        viewModelScope.launch {
+            runCatching { interactions.moderateComment(call) }
+                .onSuccess { done?.let { messenger.show(it) } }
+                .onFailure { e ->
+                    updateComment(comment.fullname) {
+                        it.copy(mod = comment.mod, isLocked = comment.isLocked, distinguished = comment.distinguished, isStickied = comment.isStickied)
+                    }
+                    messenger.error(e)
+                }
+        }
+    }
+
     fun deleteComment(comment: CommentNode.Item) {
         interactions.launchReporting {
             interactions.deleteComment(comment.fullname)

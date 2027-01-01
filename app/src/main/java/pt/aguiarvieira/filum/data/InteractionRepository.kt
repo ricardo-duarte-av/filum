@@ -82,6 +82,38 @@ class InteractionRepository(
         scope.launch { runCatching { block() }.onFailure { messenger.error(it) } }
     }
 
+    // ---- Moderation: optimistic, like votes ----
+
+    private suspend fun requireModAccess() {
+        requireUser("moderate")
+        if (!auth.hasScope("modposts")) throw ModAccessRequiredException()
+    }
+
+    /** Runs a moderator action on [post], showing [change] at once and undoing it if Reddit refuses. */
+    fun moderatePost(
+        post: Post,
+        done: String?,
+        change: (PostOverride) -> PostOverride,
+        call: suspend () -> Unit,
+    ): Unit = launchReporting {
+        requireModAccess()
+        val previous = _overrides.value[post.fullname]
+        _overrides.update { it + (post.fullname to change(previous ?: PostOverride())) }
+        try {
+            write("moderate") { call() }
+        } catch (e: Throwable) {
+            restore(post.fullname, previous)
+            throw e
+        }
+        done?.let { messenger.show(it) }
+    }
+
+    /** A moderator action on a comment; the caller updates the thread. */
+    suspend fun moderateComment(call: suspend () -> Unit) {
+        requireModAccess()
+        write("moderate") { call() }
+    }
+
     // ---- Posts: fire-and-forget, optimistic ----
 
     fun votePost(post: Post, vote: Vote): Unit = launchReporting {

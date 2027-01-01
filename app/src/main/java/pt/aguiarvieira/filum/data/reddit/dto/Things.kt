@@ -2,6 +2,7 @@ package pt.aguiarvieira.filum.data.reddit.dto
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -70,6 +71,15 @@ data class LinkDto(
     @SerialName("crosspost_parent_list") val crosspostParentList: List<LinkDto>? = null,
     @SerialName("poll_data") val pollData: PollDataDto? = null,
     @SerialName("suggested_sort") val suggestedSort: String? = null,
+    // Moderator-only fields (absent or empty for everyone else).
+    val approved: Boolean = false,
+    val removed: Boolean = false,
+    val spam: Boolean = false,
+    @SerialName("approved_by") val approvedBy: String? = null,
+    @SerialName("banned_by") val bannedBy: JsonElement? = null,
+    @SerialName("mod_reports") val modReports: JsonArray? = null,
+    @SerialName("user_reports") val userReports: JsonArray? = null,
+    @SerialName("ignore_reports") val ignoreReports: Boolean = false,
 )
 
 @Serializable
@@ -175,6 +185,16 @@ data class CommentDto(
     @SerialName("link_title") val linkTitle: String? = null,
     val subreddit: String? = null,
     val permalink: String? = null,
+    val locked: Boolean = false,
+    // Moderator-only fields (absent or empty for everyone else).
+    val approved: Boolean = false,
+    val removed: Boolean = false,
+    val spam: Boolean = false,
+    @SerialName("approved_by") val approvedBy: String? = null,
+    @SerialName("banned_by") val bannedBy: JsonElement? = null,
+    @SerialName("mod_reports") val modReports: JsonArray? = null,
+    @SerialName("user_reports") val userReports: JsonArray? = null,
+    @SerialName("ignore_reports") val ignoreReports: Boolean = false,
 )
 
 /** "more": collapsed children, loaded via /api/morechildren (or a "continue thread" when count == 0). */

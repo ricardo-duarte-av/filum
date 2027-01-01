@@ -298,6 +298,53 @@ class RedditApi(private val http: RedditHttp, private val json: Json) {
         post(if (saved) "api/save" else "api/unsave") { append("id", fullname) }
     }
 
+    // ---- Moderation (modposts / modflair scopes; only in subreddits the user moderates) ----
+
+    suspend fun approve(fullname: String) = post("api/approve") { append("id", fullname) }
+
+    suspend fun remove(fullname: String, spam: Boolean) = post("api/remove") {
+        append("id", fullname)
+        append("spam", spam.toString())
+    }
+
+    suspend fun setLocked(fullname: String, locked: Boolean) = post(if (locked) "api/lock" else "api/unlock") { append("id", fullname) }
+
+    suspend fun setNsfw(fullname: String, nsfw: Boolean) = post(if (nsfw) "api/marknsfw" else "api/unmarknsfw") { append("id", fullname) }
+
+    suspend fun setSpoiler(fullname: String, spoiler: Boolean) = post(if (spoiler) "api/spoiler" else "api/unspoiler") { append("id", fullname) }
+
+    suspend fun setIgnoreReports(fullname: String, ignore: Boolean) =
+        post(if (ignore) "api/ignore_reports" else "api/unignore_reports") { append("id", fullname) }
+
+    /** Pins a post to the top of its subreddit (Reddit allows two). */
+    suspend fun setPostPinned(fullname: String, pinned: Boolean) = post("api/set_subreddit_sticky") {
+        append("id", fullname)
+        append("state", pinned.toString())
+    }
+
+    /** Marks the user's own post or comment as a moderator's; [pin] also pins a top-level comment. */
+    suspend fun distinguish(fullname: String, on: Boolean, pin: Boolean = false) {
+        postJson("api/distinguish") {
+            append("id", fullname)
+            append("how", if (on) "yes" else "no")
+            if (pin) append("sticky", "true")
+        }
+    }
+
+    /** Sets (or clears, with a null template) the flair of any post in a subreddit the user moderates. */
+    suspend fun setPostFlair(subreddit: String, fullname: String, templateId: String?, text: String?) {
+        postJson("r/$subreddit/api/selectflair") {
+            append("link", fullname)
+            templateId?.let { append("flair_template_id", it) }
+            text?.let { append("text", it) }
+        }
+    }
+
+    suspend fun moderatedSubreddits(after: String? = null): Listing = get("subreddits/mine/moderator", Listing.serializer()) {
+        parameter("limit", 100)
+        after?.let { parameter("after", it) }
+    }
+
     /** Blocks [name]: their posts, comments and messages stop reaching this account. */
     suspend fun blockUser(name: String) {
         post("api/block_user") { append("name", name) }
@@ -384,8 +431,8 @@ class RedditApi(private val http: RedditHttp, private val json: Json) {
     }
 
     /** Post flairs users can pick in [subreddit]; empty when user flair is disabled there. */
-    suspend fun linkFlairs(subreddit: String): List<FlairDto> = try {
-        get("r/$subreddit/api/link_flair_v2", ListSerializer(FlairDto.serializer())).filterNot { it.modOnly }
+    suspend fun linkFlairs(subreddit: String, includeModOnly: Boolean = false): List<FlairDto> = try {
+        get("r/$subreddit/api/link_flair_v2", ListSerializer(FlairDto.serializer())).filter { includeModOnly || !it.modOnly }
     } catch (e: RedditApiException) {
         if (e.status == 403 || e.status == 404) emptyList() else throw e
     }

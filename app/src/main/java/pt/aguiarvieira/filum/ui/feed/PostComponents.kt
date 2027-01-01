@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import pt.aguiarvieira.filum.ui.common.ModBadges
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Lock
@@ -155,6 +157,10 @@ fun PostMetaLine(
                 modifier = Modifier.size(14.dp),
             )
         }
+        if (post.isDistinguished) {
+            Icon(Icons.Rounded.Shield, contentDescription = "Moderator post", tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
+        }
+        ModBadges(post.mod)
         if (post.isLocked) {
             Icon(Icons.Rounded.Lock, contentDescription = "Locked", tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
         }

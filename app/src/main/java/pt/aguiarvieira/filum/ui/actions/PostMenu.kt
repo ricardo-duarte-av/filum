@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.Flag
@@ -35,7 +37,7 @@ import pt.aguiarvieira.filum.di.LocalAppContainer
 import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.ui.markdown.openInCustomTab
 
-private enum class MenuStage { Sheet, Report, Delete, Block, Done }
+private enum class MenuStage { Sheet, Report, Delete, Block, Mod, Flair, Done }
 
 /**
  * Everything you can do with a post, as a bottom sheet (long-press in feeds, overflow in the post
@@ -75,6 +77,8 @@ private fun PostMenuContent(
     LaunchedEffect(stage) { if (stage == MenuStage.Done) onDismiss() }
     val isMine = username != null && username.equals(post.author, ignoreCase = true)
     val link = MediaActions.permalink(post)
+    val moderated by container.communities.moderated.collectAsStateWithLifecycle()
+    val isMod = username != null && post.subreddit.lowercase() in moderated
 
     when (stage) {
         MenuStage.Sheet -> ActionSheet(
@@ -91,6 +95,7 @@ private fun PostMenuContent(
                 }
             },
             actions = buildList {
+                if (isMod) add(SheetAction("Moderate", Icons.Rounded.Shield) { stage = MenuStage.Mod })
                 onOpenSubreddit?.let { open ->
                     add(SheetAction("Go to r/${post.subreddit}", Icons.Rounded.Forum) { open(post.subreddit) })
                 }
@@ -112,6 +117,22 @@ private fun PostMenuContent(
                     if (username != null && post.author != "[deleted]") {
                         add(SheetAction("Block u/${post.author}", Icons.Rounded.Block, destructive = true) { stage = MenuStage.Block })
                     }
+                }
+            },
+        )
+        MenuStage.Mod -> ActionSheet(
+            title = "Moderate r/${post.subreddit}",
+            onDismiss = { stage = MenuStage.Done },
+            actions = postModActions(post, username, interactions, container.api) { stage = MenuStage.Flair },
+        )
+        MenuStage.Flair -> ModFlairDialog(
+            subreddit = post.subreddit,
+            current = post.flair,
+            api = container.api,
+            onDismiss = { stage = MenuStage.Done },
+            onPick = { flair ->
+                interactions.moderatePost(post, if (flair == null) "Flair removed" else "Flair changed", { it.copy(flair = flair?.text ?: "") }) {
+                    container.api.setPostFlair(post.subreddit, post.fullname, flair?.id, flair?.text?.takeIf { flair.textEditable })
                 }
             },
         )

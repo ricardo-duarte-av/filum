@@ -7,6 +7,9 @@ import pt.aguiarvieira.filum.ui.common.SwipeActions
 import pt.aguiarvieira.filum.ui.motion.SharedKeys
 import pt.aguiarvieira.filum.ui.motion.containerTransform
 import androidx.compose.material.icons.Icons
+import pt.aguiarvieira.filum.ui.common.ModDetails
+import pt.aguiarvieira.filum.ui.common.ModBadges
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -140,7 +143,7 @@ fun CommentItem(
                     content = colors.onPrimaryContainer,
                 ) { it.onVote(comment, if (comment.vote == Vote.Up) Vote.None else Vote.Up) }
             },
-            endToStart = actions?.takeIf { it.canReply }?.let {
+            endToStart = actions?.takeIf { it.canReply && !comment.isLocked }?.let {
                 SwipeAction(
                     icon = Icons.AutoMirrored.Rounded.Reply,
                     label = "Reply",
@@ -181,7 +184,10 @@ fun CommentItem(
                     enter = expandVertically(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
                     exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
                 ) {
-                    CommentActionBar(comment, actions)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ModDetails(comment.mod)
+                        CommentActionBar(comment, actions)
+                    }
                 }
             }
         }
@@ -201,7 +207,7 @@ private fun CommentActionBar(comment: CommentNode.Item, actions: CommentActions)
             enabled = actions.canVote,
         )
         Spacer(Modifier.weight(1f))
-        if (actions.canReply) {
+        if (actions.canReply && !comment.isLocked) {
             IconButton(onClick = { actions.onReply(comment) }, modifier = Modifier.size(IconButtonDefaults.extraSmallContainerSize())) {
                 Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = "Reply", Modifier.size(18.dp))
             }
@@ -250,6 +256,8 @@ private fun CommentHeader(comment: CommentNode.Item, row: CommentRow, onClick: (
             )
         }
         if (comment.isStickied) Icon(Icons.Rounded.PushPin, "Pinned", Modifier.size(14.dp), tint = c.tertiary)
+        if (comment.isLocked) Icon(Icons.Rounded.Lock, "Replies locked", Modifier.size(14.dp), tint = c.tertiary)
+        ModBadges(comment.mod)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 Icons.Rounded.ArrowUpward,

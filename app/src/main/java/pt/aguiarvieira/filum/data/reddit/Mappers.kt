@@ -1,6 +1,12 @@
 package pt.aguiarvieira.filum.data.reddit
 
 import kotlinx.serialization.json.Json
+import pt.aguiarvieira.filum.model.ModState
+import pt.aguiarvieira.filum.model.ModReport
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import pt.aguiarvieira.filum.data.reddit.dto.CommentDto
 import pt.aguiarvieira.filum.data.reddit.dto.Kinds
@@ -126,6 +132,51 @@ fun LinkDto.toPost(nowEpochSec: Long): Post {
         crosspostSubreddit = original?.subreddit,
         crosspostId = original?.id,
         poll = (pollData ?: original?.pollData)?.toPoll(),
+        isDistinguished = distinguished == "moderator",
+        mod = modState(approved, removed, spam, approvedBy, bannedBy, modReports, userReports, ignoreReports),
+    )
+}
+
+/**
+ * Reddit only sends `approved_by`, `banned_by` and the report lists to moderators, so their presence
+ * is what marks a moderator view. `user_reports` entries are `[reason, count, …]`, `mod_reports`
+ * entries `[reason, moderator]`.
+ */
+internal fun modState(
+    approved: Boolean,
+    removed: Boolean,
+    spam: Boolean,
+    approvedBy: String?,
+    bannedBy: JsonElement?,
+    modReports: JsonArray?,
+    userReports: JsonArray?,
+    ignoreReports: Boolean,
+): ModState? {
+    val remover = (bannedBy as? JsonPrimitive)?.takeIf { it !is JsonNull }?.let { if (it.isString) it.content else "Reddit" }
+    val isModView = approved || removed || spam || approvedBy != null || remover != null ||
+        !modReports.isNullOrEmpty() || !userReports.isNullOrEmpty() || ignoreReports
+    if (!isModView) return null
+    val reports = buildList {
+        userReports.orEmpty().forEach { entry ->
+            val parts = entry as? JsonArray ?: return@forEach
+            val reason = (parts.getOrNull(0) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "No reason given"
+            val count = (parts.getOrNull(1) as? JsonPrimitive)?.content?.toIntOrNull() ?: 1
+            add(ModReport(reason, count))
+        }
+        modReports.orEmpty().forEach { entry ->
+            val parts = entry as? JsonArray ?: return@forEach
+            val reason = (parts.getOrNull(0) as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "No reason given"
+            val by = (parts.getOrNull(1) as? JsonPrimitive)?.takeIf { it.isString }?.content
+            add(ModReport(reason, 1, by))
+        }
+    }
+    return ModState(
+        isApproved = approved,
+        isRemoved = removed || spam,
+        isSpam = spam,
+        reports = reports,
+        reportsIgnored = ignoreReports,
+        actedBy = approvedBy ?: remover,
     )
 }
 
@@ -203,6 +254,8 @@ private fun CommentDto.toNode(json: Json, nowEpochSec: Long): CommentNode.Item {
         isEdited = edited.isEdited(),
         isSaved = saved,
         media = mediaMetadata.toInlineMedia(),
+        isLocked = locked,
+        mod = modState(approved, removed, spam, approvedBy, bannedBy, modReports, userReports, ignoreReports),
         replies = repliesListing?.toCommentTree(json, nowEpochSec).orEmpty(),
     )
 }

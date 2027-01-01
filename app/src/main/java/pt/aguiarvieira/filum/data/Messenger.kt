@@ -5,7 +5,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
 /** Thrown when an action needs a Reddit account; the snackbar offers to log in. */
-class LoginRequiredException(action: String) : Exception("Log in to $action")
+open class LoginRequiredException(action: String, message: String = "Log in to $action") : Exception(message)
+
+/** Logged in before Filum asked for moderation access: logging in again grants it. */
+class ModAccessRequiredException : LoginRequiredException("moderate", "Log in again to let Filum moderate")
 
 data class UserMessage(
     val text: String,

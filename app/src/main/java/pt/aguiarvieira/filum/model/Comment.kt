@@ -27,6 +27,9 @@ sealed interface CommentNode {
         val isSaved: Boolean = false,
         /** Media referenced from [body], keyed by Reddit media id (e.g. `giphy|abc`). */
         val media: Map<String, InlineMedia> = emptyMap(),
+        val isLocked: Boolean = false,
+        /** Moderator view; null unless Reddit sent moderator fields. */
+        val mod: ModState? = null,
         val replies: List<CommentNode>,
     ) : CommentNode
 

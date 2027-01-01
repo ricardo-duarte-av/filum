@@ -39,6 +39,10 @@ data class Post(
     val crosspostSubreddit: String? = null,
     val crosspostId: String? = null,
     val poll: Poll? = null,
+    /** Marked [M] by a moderator. */
+    val isDistinguished: Boolean = false,
+    /** Moderator view (reports, approved/removed); null unless Reddit sent moderator fields. */
+    val mod: ModState? = null,
 ) {
     val canReply: Boolean get() = !isLocked && !isArchived
     val canVote: Boolean get() = !isArchived
