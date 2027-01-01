@@ -60,6 +60,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import pt.aguiarvieira.filum.model.SampleScene
+import pt.aguiarvieira.filum.ui.feed.SampleArt
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
@@ -203,7 +205,7 @@ private fun MediaPage(
     val placeholder = Color(post.media?.placeholderArgb ?: 0xFF222222)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (item) {
-            is MediaItem.Image -> ZoomableImagePage(item, placeholder, frameModifier, onTap, onZoomChanged)
+            is MediaItem.Image -> ZoomableImagePage(item, placeholder, post.media?.sampleScene, frameModifier, onTap, onZoomChanged)
             is MediaItem.Video -> VideoFrame(item, frameModifier, onTap) {
                 VideoPlayer(item, isActive, showControls, Modifier.fillMaxSize())
             }
@@ -248,6 +250,7 @@ private fun MediaFrame(aspectRatio: Float?, modifier: Modifier, content: @Compos
 private fun ZoomableImagePage(
     item: MediaItem.Image,
     placeholder: Color,
+    sampleScene: SampleScene?,
     frameModifier: Modifier,
     onTap: () -> Unit,
     onZoomChanged: (Boolean) -> Unit,
@@ -262,6 +265,7 @@ private fun ZoomableImagePage(
         if (!imageState.isImageDisplayed) {
             Box(Modifier.fillMaxSize().background(placeholder.copy(alpha = 0.35f)))
         }
+        if (item.url.isBlank() && sampleScene != null) SampleArt(sampleScene, Modifier.fillMaxSize())
         if (item.url.isNotBlank()) {
             ZoomableAsyncImage(
                 model = ImageRequest.Builder(context)

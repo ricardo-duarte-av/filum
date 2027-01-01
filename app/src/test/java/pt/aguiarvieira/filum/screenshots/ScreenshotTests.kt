@@ -80,16 +80,16 @@ class ScreenshotTests {
         FeedLayout.Card,
         dark = false,
         name = "subreddit_top_light",
-        target = FeedTarget.Subreddit("EarthPorn"),
+        target = FeedTarget.Subreddit("MistyValleys"),
         sort = FeedSort.Top,
         time = TimeRange.Week,
         pushed = true,
         header = {
             SubredditHeader(
                 community = Community(
-                    name = "EarthPorn",
-                    description = "Images of natural landscapes. No people, animals or man-made objects.",
-                    subscribers = 24_100_000,
+                    name = "MistyValleys",
+                    description = "Fog, hills and quiet mornings, from everywhere.",
+                    subscribers = 412_000,
                     activeUsers = 3_400,
                 ),
                 onToggleSubscribe = {},
@@ -138,8 +138,8 @@ class ScreenshotTests {
             username = "filum",
             profile = UserProfile(name = "filum", totalKarma = 12_480, accountAge = "4y"),
             unreadCount = 3,
-            subscriptions = listOf("Android", "EarthPorn", "dashcam", "kotlin", "MaterialDesign", "photography").map { Community(name = it, isSubscribed = true) },
-            customFeeds = listOf(CustomFeed(name = "tech", displayName = "Tech", path = "/user/filum/m/tech/", subreddits = listOf("Android", "kotlin"))),
+            subscriptions = listOf("ComposeDevs", "MistyValleys", "GoodDogs", "Kotlin", "LisbonDaily", "DeepSkyImages").map { Community(name = it, isSubscribed = true) },
+            customFeeds = listOf(CustomFeed(name = "tech", displayName = "Tech", path = "/user/filum/m/tech/", subreddits = listOf("ComposeDevs", "Kotlin"))),
             actions = DrawerActions({}, {}, {}, {}, {}, {}, {}),
         )
     }
@@ -152,7 +152,7 @@ class ScreenshotTests {
                     fullname = "t1_c1",
                     postId = "s1",
                     postTitle = "Golden hour over the Dolomites, shot on a phone",
-                    subreddit = "EarthPorn",
+                    subreddit = "MistyValleys",
                     author = "filum",
                     body = "That light on the *ridge* is unreal. Which phone was this?",
                     score = 214,

@@ -270,6 +270,9 @@ fun MediaPreview(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        media.sampleScene?.let { scene ->
+            SampleArt(scene, Modifier.matchParentSize().then(if (blur > 0.dp) Modifier.blur(blur) else Modifier))
+        }
         media.url?.let { url ->
             AsyncImage(
                 model = url,

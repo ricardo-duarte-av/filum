@@ -46,6 +46,8 @@ data class PostMedia(
     val galleryCount: Int = 0,
     /** Playable stream for videos / GIFs (HLS preferred). */
     val videoUrl: String? = null,
+    /** Sample data only: a drawn illustration instead of a remote image. */
+    val sampleScene: SampleScene? = null,
 )
 
 enum class FeedLayout { List, Card, Gallery }
