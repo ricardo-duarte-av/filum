@@ -78,6 +78,14 @@ data object InboxKey : NavKey
 @Serializable
 data class NewMessageKey(val to: String? = null, val subject: String? = null, val morphFrom: String? = null) : NavKey
 
+/** The moderator workspace, for one subreddit or (null) every one the user moderates. */
+@Serializable
+data class ModKey(val subreddit: String? = null) : NavKey
+
+/** One modmail conversation. */
+@Serializable
+data class ModmailThreadKey(val conversationId: String) : NavKey
+
 /**
  * The destination a key names, ignoring how it was reached ([morphFrom]): opening r/pics from a
  * label must find the r/pics already in the back stack.

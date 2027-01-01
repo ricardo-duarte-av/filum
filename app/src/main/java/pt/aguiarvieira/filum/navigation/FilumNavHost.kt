@@ -1,5 +1,7 @@
 package pt.aguiarvieira.filum.navigation
 
+import pt.aguiarvieira.filum.ui.mod.ModmailThreadRoute
+import pt.aguiarvieira.filum.ui.mod.ModRoute
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
@@ -123,7 +125,9 @@ fun FilumNavHost(accountName: String?) {
     val navigate: (NavKey) -> Unit = navigate@{ key ->
         val target = key.destination()
         // Side by side, a new post replaces the one in the detail pane instead of piling up.
-        if (twoPane && key is PostKey && backStack.lastOrNull() is PostKey && backStack.none { it.destination() == target }) {
+        val detail = key is PostKey || key is ModmailThreadKey
+        val lastIsDetail = backStack.lastOrNull().let { it is PostKey || it is ModmailThreadKey }
+        if (twoPane && detail && lastIsDetail && backStack.none { it.destination() == target }) {
             backStack[backStack.lastIndex] = key
             return@navigate
         }
@@ -221,6 +225,14 @@ fun FilumNavHost(accountName: String?) {
     val customFeeds by container.communities.customFeeds.collectAsStateWithLifecycle()
     val me by container.users.me.collectAsStateWithLifecycle()
     val unread by container.users.unreadCount.collectAsStateWithLifecycle()
+    val moderated by container.communities.moderated.collectAsStateWithLifecycle()
+    val modmailUnread by container.moderation.unreadModmail.collectAsStateWithLifecycle()
+    // Modmail badge: refreshed once the moderated list is known, and whenever the drawer opens.
+    LaunchedEffect(moderated.isNotEmpty(), drawerState.targetValue) {
+        if (drawerState.targetValue == DrawerValue.Open || moderated.isNotEmpty()) {
+            runCatching { container.moderation.refreshUnread(moderated.isNotEmpty()) }
+        }
+    }
     LaunchedEffect(accountName) {
         launch { runCatching { container.communities.refresh(accountName != null) } }
         launch { runCatching { container.users.refreshMe(accountName != null) } }
@@ -250,6 +262,7 @@ fun FilumNavHost(accountName: String?) {
         onSaved = { closeThen { accountName?.let { navigate(UserKey(it, "Saved")) } } },
         onAccount = { closeThen { navigate(AccountKey) } },
         onSettings = { closeThen { navigate(SettingsKey) } },
+        onModeration = { closeThen { navigate(ModKey()) } },
         onLogin = { closeThen { scope.launch { launchRedditLogin(context, container.auth) } } },
     )
 
@@ -266,6 +279,8 @@ fun FilumNavHost(accountName: String?) {
                 subscriptions = subscriptions,
                 customFeeds = customFeeds,
                 actions = drawerActions,
+                isModerator = moderated.isNotEmpty(),
+                modmailUnread = modmailUnread,
             )
         },
     ) {
@@ -322,8 +337,23 @@ fun FilumNavHost(accountName: String?) {
                                 onOpenSubredditMorph = { name, from -> navigate(FeedKey(name, morphFrom = from)) },
                                 onOpenUserMorph = { name, from -> navigate(UserKey(name, morphFrom = from)) },
                                 titleMorphKey = key.morphFrom,
+                                onModTools = { name -> navigate(ModKey(name)) },
                             )
                         }
+                    }
+                    entry<ModKey>(metadata = { _: ModKey -> listPane }) { key ->
+                        Destination {
+                            ModRoute(
+                                initialSubreddit = key.subreddit,
+                                onBack = pop,
+                                onOpenPost = { postId, commentId -> navigate(PostKey(postId, commentId)) },
+                                onOpenModmail = { id -> navigate(ModmailThreadKey(id)) },
+                                onOpenUser = openUser,
+                            )
+                        }
+                    }
+                    entry<ModmailThreadKey>(metadata = { _: ModmailThreadKey -> ListDetailSceneStrategy.detailPane() }) { key ->
+                        Destination { ModmailThreadRoute(conversationId = key.conversationId, onBack = pop, onOpenUser = openUser) }
                     }
                     entry<PostKey>(
                         // Posts morph out of the card or row they were opened from; other focused

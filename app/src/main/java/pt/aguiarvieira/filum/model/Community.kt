@@ -54,6 +54,8 @@ data class UserComment(
     val ageLabel: String,
     val isSaved: Boolean = false,
     val media: Map<String, InlineMedia> = emptyMap(),
+    /** Moderator view; only in moderator listings. */
+    val mod: ModState? = null,
 )
 
 /** Profile and saved listings mix posts and comments. */

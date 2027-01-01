@@ -27,6 +27,7 @@ object Kinds {
     const val MESSAGE = "t4"
     const val SUBREDDIT = "t5"
     const val MORE = "more"
+    const val MOD_ACTION = "modaction"
 }
 
 /** t3: a post. */

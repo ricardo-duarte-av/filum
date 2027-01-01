@@ -75,6 +75,7 @@ fun CommentDto.toUserComment(nowEpochSec: Long): UserComment = UserComment(
     ageLabel = ageLabel(createdUtc, nowEpochSec),
     isSaved = saved,
     media = mediaMetadata.toInlineMedia(),
+    mod = modState(approved, removed, spam, approvedBy, bannedBy, modReports, userReports, ignoreReports),
 )
 
 /** Mixed t3 / t1 listings (profile overview, saved, upvoted). */

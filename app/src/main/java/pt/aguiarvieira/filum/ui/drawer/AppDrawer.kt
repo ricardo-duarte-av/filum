@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Bookmark
@@ -70,6 +71,7 @@ data class DrawerActions(
     val onAccount: () -> Unit,
     val onLogin: () -> Unit,
     val onSettings: () -> Unit = {},
+    val onModeration: () -> Unit = {},
 )
 
 /**
@@ -86,6 +88,8 @@ fun AppDrawer(
     subscriptions: List<Community>?,
     customFeeds: List<CustomFeed>,
     actions: DrawerActions,
+    isModerator: Boolean = false,
+    modmailUnread: Int = 0,
 ) {
     var filter by rememberSaveable { mutableStateOf("") }
     val query = filter.trim().removePrefix("r/").removePrefix("/r/")
@@ -117,6 +121,16 @@ fun AppDrawer(
                         )
                         DrawerItem("Profile", Icons.Rounded.Person, false, onClick = actions.onProfile)
                         DrawerItem("Saved", Icons.Rounded.Bookmark, false, onClick = actions.onSaved)
+                        if (isModerator) {
+                            NavigationDrawerItem(
+                                label = { Text("Moderation") },
+                                icon = { Icon(Icons.Rounded.Shield, contentDescription = null) },
+                                badge = if (modmailUnread > 0) ({ Badge { Text(if (modmailUnread > 99) "99+" else "$modmailUnread") } }) else null,
+                                selected = false,
+                                onClick = actions.onModeration,
+                                modifier = Modifier.padding(itemPadding),
+                            )
+                        }
                     }
                     DrawerItem("Settings", Icons.Rounded.Settings, false, onClick = actions.onSettings)
                     DrawerItem("Account", Icons.Rounded.AccountCircle, false, onClick = actions.onAccount)

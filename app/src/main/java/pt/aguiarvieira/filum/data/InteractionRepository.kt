@@ -86,7 +86,7 @@ class InteractionRepository(
 
     private suspend fun requireModAccess() {
         requireUser("moderate")
-        if (!auth.hasScope("modposts")) throw ModAccessRequiredException()
+        if (!auth.hasModScopes()) throw ModAccessRequiredException()
     }
 
     /** Runs a moderator action on [post], showing [change] at once and undoing it if Reddit refuses. */
@@ -108,11 +108,13 @@ class InteractionRepository(
         done?.let { messenger.show(it) }
     }
 
-    /** A moderator action on a comment; the caller updates the thread. */
-    suspend fun moderateComment(call: suspend () -> Unit) {
+    /** A moderator action; the caller updates what's on screen. */
+    suspend fun moderate(call: suspend () -> Unit) {
         requireModAccess()
         write("moderate") { call() }
     }
+
+    suspend fun moderateComment(call: suspend () -> Unit) = moderate(call)
 
     // ---- Posts: fire-and-forget, optimistic ----
 

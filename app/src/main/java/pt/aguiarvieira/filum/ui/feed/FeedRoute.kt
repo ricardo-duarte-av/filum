@@ -38,8 +38,11 @@ fun FeedRoute(
     onOpenSubredditMorph: ((name: String, morphKey: String) -> Unit)? = null,
     onOpenUserMorph: ((name: String, morphKey: String) -> Unit)? = null,
     titleMorphKey: String? = null,
+    /** Opens the moderator workspace for a subreddit the user moderates. */
+    onModTools: ((String) -> Unit)? = null,
 ) {
     val container = LocalAppContainer.current
+    val moderated by container.communities.moderated.collectAsStateWithLifecycle()
     val interactions = container.interactions
     val vm = viewModel(key = "feed:${feed.id}:${accountName.orEmpty()}") {
         FeedViewModel(feed, container.posts, container.settings, interactions.hidden)
@@ -114,6 +117,7 @@ fun FeedRoute(
                     } else {
                         null
                     },
+                    onModTools = onModTools?.takeIf { current.name.lowercase() in moderated }?.let { open -> { open(current.name) } },
                 )
             }
         },

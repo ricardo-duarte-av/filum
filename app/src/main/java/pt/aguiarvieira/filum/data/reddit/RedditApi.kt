@@ -1,6 +1,10 @@
 package pt.aguiarvieira.filum.data.reddit
 
 import io.ktor.client.request.HttpRequestBuilder
+import pt.aguiarvieira.filum.data.reddit.dto.RelUserListDto
+import pt.aguiarvieira.filum.data.reddit.dto.ModmailThreadDto
+import pt.aguiarvieira.filum.data.reddit.dto.ModmailListDto
+import io.ktor.client.request.delete
 import io.ktor.client.request.forms.submitForm
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Parameters
@@ -12,6 +16,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import pt.aguiarvieira.filum.data.reddit.dto.AccountDto
@@ -344,6 +350,99 @@ class RedditApi(private val http: RedditHttp, private val json: Json) {
         parameter("limit", 100)
         after?.let { parameter("after", it) }
     }
+
+    // ---- Moderator tools (modposts, modlog, modcontributors, modmail scopes) ----
+
+    /** A moderator listing of [subreddit] ("mod" = every subreddit the user moderates). */
+    suspend fun modListing(subreddit: String, path: String, after: String?, limit: Int): Listing =
+        get("r/$subreddit/about/$path", Listing.serializer()) {
+            parameter("limit", limit)
+            after?.let { parameter("after", it) }
+        }
+
+    suspend fun modLog(subreddit: String, after: String?, limit: Int): Listing = get("r/$subreddit/about/log", Listing.serializer()) {
+        parameter("limit", limit)
+        after?.let { parameter("after", it) }
+    }
+
+    /** [relation]: "banned" or "muted". */
+    suspend fun relUsers(subreddit: String, relation: String, after: String?, limit: Int): RelUserListDto =
+        get("r/$subreddit/about/$relation", RelUserListDto.serializer()) {
+            parameter("limit", limit)
+            after?.let { parameter("after", it) }
+        }
+
+    /** Bans [name]; [days] null = permanent. [message] is sent to the user. */
+    suspend fun ban(subreddit: String, name: String, days: Int?, reason: String?, message: String?, note: String?) {
+        postJson("r/$subreddit/api/friend") {
+            append("type", "banned")
+            append("name", name)
+            days?.let { append("duration", it.toString()) }
+            reason?.let { append("ban_reason", it.take(100)) }
+            message?.let { append("ban_message", it) }
+            note?.let { append("note", it.take(300)) }
+        }
+    }
+
+    suspend fun mute(subreddit: String, name: String, note: String?) {
+        postJson("r/$subreddit/api/friend") {
+            append("type", "muteduser")
+            append("name", name)
+            note?.let { append("note", it.take(300)) }
+        }
+    }
+
+    /** [relation]: "banned" or "muted". */
+    suspend fun unrelate(subreddit: String, name: String, relation: String) {
+        postJson("r/$subreddit/api/unfriend") {
+            append("type", if (relation == "muted") "muteduser" else relation)
+            append("name", name)
+        }
+    }
+
+    /** [subreddits] null = every subreddit the user moderates. */
+    suspend fun modmailConversations(subreddits: List<String>?, state: String, after: String?, limit: Int): ModmailListDto =
+        get("api/mod/conversations", ModmailListDto.serializer()) {
+            subreddits?.let { parameter("entity", it.joinToString(",")) }
+            parameter("state", state)
+            parameter("sort", "recent")
+            parameter("limit", limit)
+            after?.let { parameter("after", it) }
+        }
+
+    suspend fun modmailConversation(id: String): ModmailThreadDto = get("api/mod/conversations/$id", ModmailThreadDto.serializer()) {
+        parameter("markRead", "true")
+    }
+
+    suspend fun modmailReply(id: String, body: String, internal: Boolean, hideAuthor: Boolean): ModmailThreadDto {
+        val response = http.client.submitForm(
+            url = "api/mod/conversations/$id",
+            formParameters = Parameters.build {
+                append("body", body)
+                append("isInternal", internal.toString())
+                append("isAuthorHidden", hideAuthor.toString())
+            },
+        )
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) throw httpError(response)
+        return json.decodeFromString(ModmailThreadDto.serializer(), text)
+    }
+
+    suspend fun modmailArchive(id: String, archived: Boolean) =
+        post(if (archived) "api/mod/conversations/$id/archive" else "api/mod/conversations/$id/unarchive") {}
+
+    suspend fun modmailHighlight(id: String, highlighted: Boolean) {
+        if (highlighted) {
+            post("api/mod/conversations/$id/highlight") {}
+        } else {
+            val response = http.client.delete("api/mod/conversations/$id/highlight")
+            if (!response.status.isSuccess()) throw httpError(response)
+        }
+    }
+
+    /** Unread modmail per folder ("new", "inprogress", "mod", …). */
+    suspend fun modmailUnreadCount(): Map<String, Int> =
+        get("api/mod/conversations/unread/count", MapSerializer(String.serializer(), Int.serializer()))
 
     /** Blocks [name]: their posts, comments and messages stop reaching this account. */
     suspend fun blockUser(name: String) {

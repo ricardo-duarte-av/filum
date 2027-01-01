@@ -228,7 +228,11 @@ class RedditAuth(
     suspend fun hasScope(scope: String): Boolean =
         state.first().user?.scope?.split(' ', ',')?.contains(scope) == true
 
+    /** Whether this login can use every moderator tool (older logins predate some scopes). */
+    suspend fun hasModScopes(): Boolean = MOD_SCOPES.all { hasScope(it) }
+
     companion object {
+        val MOD_SCOPES = listOf("modposts", "modflair", "modlog", "modcontributors", "modmail")
         const val WWW = "https://www.reddit.com"
         const val OAUTH = "https://oauth.reddit.com"
         const val REDIRECT_URI = "pt.aguiarvieira.filum://oauth"
@@ -236,7 +240,7 @@ class RedditAuth(
             "identity", "read", "mysubreddits", "subscribe", "vote", "save", "submit", "edit",
             "history", "privatemessages", "report", "flair", "wikiread", "account",
             // Moderation: approve/remove/lock/pin/distinguish, and post flair on others' posts.
-            "modposts", "modflair",
+            "modposts", "modflair", "modlog", "modcontributors", "modmail",
         )
     }
 }

@@ -72,6 +72,7 @@ class AppContainer(context: Context) {
     val messenger = Messenger()
     val interactions by lazy { InteractionRepository(api, auth, posts, json, messenger, appScope, MediaUploader(uploadHttp), SubmissionWatcher(socketHttp)) }
     val communities = CommunityRepository(api, json)
+    val moderation = pt.aguiarvieira.filum.data.ModRepository(api, posts, json)
     val users = UserRepository(api, posts, json)
     val drafts = DraftStore()
     val links = LinkInbox()

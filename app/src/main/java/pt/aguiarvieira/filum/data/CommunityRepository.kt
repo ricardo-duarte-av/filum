@@ -37,6 +37,11 @@ class CommunityRepository(
 
     fun isModerator(subreddit: String): Boolean = subreddit.lowercase() in _moderated.value
 
+    private val _moderatedNames = MutableStateFlow<List<String>>(emptyList())
+
+    /** The subreddits the user moderates, as Reddit spells them, sorted. */
+    val moderatedNames: StateFlow<List<String>> = _moderatedNames.asStateFlow()
+
     private val _customFeeds = MutableStateFlow<List<CustomFeed>>(emptyList())
     val customFeeds: StateFlow<List<CustomFeed>> = _customFeeds.asStateFlow()
 
@@ -47,6 +52,7 @@ class CommunityRepository(
     suspend fun refresh(loggedIn: Boolean) = refreshLock.withLock {
         if (!loggedIn) {
             _moderated.value = emptySet()
+            _moderatedNames.value = emptyList()
             _subscriptions.value = emptyList()
             _customFeeds.value = emptyList()
             return@withLock
@@ -62,18 +68,20 @@ class CommunityRepository(
         } while (after != null && pages < MAX_PAGES)
         all.forEach { about[it.name.lowercase()] = it.copy(isSubscribed = true) }
         _subscriptions.value = all.map { it.copy(isSubscribed = true) }.sortedBy { it.name.lowercase() }
-        _moderated.value = runCatching {
-            val names = mutableSetOf<String>()
+        val modNames = runCatching {
+            val names = mutableListOf<String>()
             var modAfter: String? = null
             var modPages = 0
             do {
                 val listing = api.moderatedSubreddits(modAfter)
-                listing.data.children.toCommunities(json).forEach { names += it.name.lowercase() }
+                listing.data.children.toCommunities(json).forEach { names += it.name }
                 modAfter = listing.data.after
                 modPages++
             } while (modAfter != null && modPages < MAX_PAGES)
-            names
-        }.getOrDefault(_moderated.value)
+            names.sortedBy { it.lowercase() }
+        }.getOrDefault(_moderatedNames.value)
+        _moderatedNames.value = modNames
+        _moderated.value = modNames.map { it.lowercase() }.toSet()
         _customFeeds.value = runCatching {
             api.myMultis()
                 .filter { it.kind == "LabeledMulti" }

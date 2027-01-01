@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
@@ -38,6 +40,8 @@ fun SubredditHeader(
     community: Community,
     onToggleSubscribe: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
+    /** Set when the user moderates this subreddit: opens the moderator workspace. */
+    onModTools: (() -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         Box(
@@ -65,6 +69,12 @@ fun SubredditHeader(
                 modifier = Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true),
             )
             Box(Modifier.weight(1f))
+            onModTools?.let { open ->
+                FilledTonalButton(onClick = open, shapes = ButtonDefaults.shapes(), modifier = Modifier.padding(end = 8.dp)) {
+                    Icon(Icons.Rounded.Shield, contentDescription = null)
+                    Text("  Mod tools")
+                }
+            }
             if (onToggleSubscribe != null) {
                 AnimatedContent(targetState = community.isSubscribed, label = "join") { joined ->
                     if (joined) {
