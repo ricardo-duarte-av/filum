@@ -37,7 +37,11 @@ data class SubmitUiState(
     val createdPostId: String? = null,
     /** Picked image (content:// URI) for image posts. */
     val imageUri: String? = null,
-    /** Image posts don't return an id: the post appears on the profile. */
+    /** Picked video (content:// URI) for video posts. */
+    val videoUri: String? = null,
+    /** What a media post is doing right now ("Uploading…"), shown while sending. */
+    val progress: String? = null,
+    /** Reddit didn't announce the new image/video post in time: it appears on the profile later. */
     val postedImage: Boolean = false,
 )
 
@@ -80,6 +84,7 @@ class SubmitViewModel(
 
     fun setKind(kind: SubmitKind) = _state.update { it.copy(kind = kind) }
     fun setImage(uri: String?) = _state.update { it.copy(imageUri = uri, error = null) }
+    fun setVideo(uri: String?) = _state.update { it.copy(videoUri = uri, error = null) }
     fun setFlair(flair: FlairDto?) = _state.update { it.copy(flair = flair) }
     fun setNsfw(on: Boolean) = _state.update { it.copy(nsfw = on) }
     fun setSpoiler(on: Boolean) = _state.update { it.copy(spoiler = on) }
@@ -95,6 +100,7 @@ class SubmitViewModel(
             s.kind == SubmitKind.Link && !url.text.toString().trim().let { it.startsWith("http://") || it.startsWith("https://") } ->
                 "Add a link starting with https://"
             s.kind == SubmitKind.Image && s.imageUri == null -> "Pick an image"
+            s.kind == SubmitKind.Video && s.videoUri == null -> "Pick a video"
             else -> null
         }
     }
@@ -108,8 +114,8 @@ class SubmitViewModel(
         val s = _state.value
         val name = FeedTarget.parseSubredditInput(subreddit.text.toString()) ?: return
         _state.update { it.copy(sending = true, error = null, needsLogin = false) }
-        if (s.kind == SubmitKind.Image) {
-            sendImage(name, s)
+        if (s.kind == SubmitKind.Image || s.kind == SubmitKind.Video) {
+            sendMedia(name, s)
             return
         }
         viewModelScope.launch {
@@ -137,44 +143,75 @@ class SubmitViewModel(
         }
     }
 
-    private fun sendImage(subreddit: String, s: SubmitUiState) {
-        val uri = android.net.Uri.parse(s.imageUri ?: return)
+    private fun sendMedia(subreddit: String, s: SubmitUiState) {
+        val video = s.kind == SubmitKind.Video
+        val uri = android.net.Uri.parse((if (video) s.videoUri else s.imageUri) ?: return)
         val contentResolver = resolver ?: return
         viewModelScope.launch {
             runCatching {
-                val (bytes, mime) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    val mime = contentResolver.getType(uri) ?: "image/jpeg"
-                    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("Couldn't read the image")
-                    bytes to mime
+                _state.update { it.copy(progress = "Preparing…") }
+                val (file, poster) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val mime = contentResolver.getType(uri) ?: if (video) "video/mp4" else "image/jpeg"
+                    val size = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+                        ?.takeIf { it > 0 } ?: error("Couldn't read the file")
+                    val limit = if (video) MAX_VIDEO_BYTES else MAX_IMAGE_BYTES
+                    require(size <= limit) { if (video) "Videos must be under 1 GB" else "Images must be under 20 MB" }
+                    val extension = mime.substringAfter('/').replace("jpeg", "jpg").replace("quicktime", "mov").take(4)
+                    val file = pt.aguiarvieira.filum.data.media.UploadFile("filum.$extension", mime, size) {
+                        contentResolver.openInputStream(uri) ?: error("Couldn't read the file")
+                    }
+                    file to if (video) posterFrame(contentResolver, uri) else null
                 }
-                require(bytes.size <= MAX_IMAGE_BYTES) { "Images must be under 20 MB" }
-                val extension = mime.substringAfter('/').replace("jpeg", "jpg").take(4)
-                interactions.submitImage(
+                _state.update { it.copy(progress = if (video) "Uploading the video…" else "Uploading the image…") }
+                interactions.submitMedia(
                     subreddit = subreddit,
+                    kind = s.kind,
                     title = title.text.toString().trim(),
-                    image = bytes,
-                    fileName = "filum.$extension",
-                    mimeType = mime,
+                    file = file,
+                    poster = poster,
                     flairId = s.flair?.id,
                     flairText = s.flair?.takeIf { it.textEditable }?.text,
                     nsfw = s.nsfw,
                     spoiler = s.spoiler,
                     sendReplies = s.sendReplies,
+                    onSubmitted = { _state.update { it.copy(progress = "Posted. Waiting for Reddit to process it…") } },
                 )
-            }.onSuccess {
+            }.onSuccess { postId ->
                 listOf(DRAFT_SUB, DRAFT_TITLE, DRAFT_BODY, DRAFT_URL).forEach(drafts::clear)
-                _state.update { it.copy(sending = false, postedImage = true) }
+                _state.update {
+                    if (postId != null) it.copy(sending = false, progress = null, createdPostId = postId)
+                    else it.copy(sending = false, progress = null, postedImage = true)
+                }
             }.onFailure { e ->
                 _state.update {
-                    it.copy(sending = false, error = e.message ?: "Couldn't post", needsLogin = e is LoginRequiredException)
+                    it.copy(sending = false, progress = null, error = e.message ?: "Couldn't post", needsLogin = e is LoginRequiredException)
                 }
             }
         }
     }
 
+    /** A JPEG of the video's first frame: Reddit requires a poster image for video posts. */
+    private fun posterFrame(contentResolver: android.content.ContentResolver, uri: android.net.Uri): pt.aguiarvieira.filum.data.media.UploadFile {
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+            contentResolver.openFileDescriptor(uri, "r")?.use { retriever.setDataSource(it.fileDescriptor) }
+                ?: error("Couldn't read the video")
+            val frame = retriever.getFrameAtTime(0) ?: error("Couldn't read a frame from the video")
+            val bytes = java.io.ByteArrayOutputStream().use { out ->
+                frame.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+                out.toByteArray()
+            }
+            frame.recycle()
+            return pt.aguiarvieira.filum.data.media.UploadFile.of(bytes, "poster.jpg", "image/jpeg")
+        } finally {
+            retriever.release()
+        }
+    }
+
     companion object {
         const val TITLE_MAX = 300
-        private const val MAX_IMAGE_BYTES = 20 * 1024 * 1024
+        private const val MAX_IMAGE_BYTES = 20L * 1024 * 1024
+        private const val MAX_VIDEO_BYTES = 1024L * 1024 * 1024
         private const val DRAFT_SUB = "submit:subreddit"
         private const val DRAFT_TITLE = "submit:title"
         private const val DRAFT_BODY = "submit:body"

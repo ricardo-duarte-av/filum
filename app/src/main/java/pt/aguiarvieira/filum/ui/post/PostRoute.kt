@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import pt.aguiarvieira.filum.ui.actions.ConfirmBlockDialog
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -150,13 +152,15 @@ fun PostRoute(
         onReply = { reply(null) },
         onMore = { showPostMenu = true },
         selectedCommentId = state.selectedCommentId,
-        commentActions = remember(vm) {
+        commentActions = remember(vm, post.canReply, post.canVote) {
             CommentActions(
                 onSelect = { vm.selectComment(it.id) },
                 onVote = vm::voteComment,
                 onReply = { reply(it) },
                 onSave = vm::saveComment,
                 onMore = { menuCommentId = it.id },
+                canReply = post.canReply,
+                canVote = post.canVote,
             )
         },
     )
@@ -191,11 +195,12 @@ fun PostRoute(
                 onCompose(ComposeKey(ComposeMode.EditComment, post.id, menuComment.fullname))
             },
             onDelete = { vm.deleteComment(menuComment) },
+            onBlock = if (username != null) ({ interactions.launchReporting { interactions.blockUser(menuComment.author) } }) else null,
         )
     }
 }
 
-private enum class CommentMenuStage { Sheet, Report, Delete, Done }
+private enum class CommentMenuStage { Sheet, Report, Delete, Block, Done }
 
 @Composable
 private fun CommentMenu(
@@ -208,6 +213,7 @@ private fun CommentMenu(
     onReply: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onBlock: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var stage by remember { mutableStateOf(CommentMenuStage.Sheet) }
@@ -224,12 +230,12 @@ private fun CommentMenu(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    VoteButtons(vote = comment.vote, score = comment.score, scoreHidden = comment.scoreHidden, onVote = onVote)
+                    VoteButtons(vote = comment.vote, score = comment.score, scoreHidden = comment.scoreHidden, onVote = onVote, enabled = post.canVote)
                     SaveToggle(saved = comment.isSaved, onSavedChange = onSave)
                 }
             },
             actions = buildList {
-                if (!deleted) add(SheetAction("Reply", Icons.AutoMirrored.Rounded.Reply, onClick = onReply))
+                if (!deleted && post.canReply) add(SheetAction("Reply", Icons.AutoMirrored.Rounded.Reply, onClick = onReply))
                 add(SheetAction("Share", Icons.Rounded.Share) { shareText(context, post.title, link) })
                 add(SheetAction("Copy link", Icons.Rounded.Link) { copyText(context, "Link", link) })
                 add(SheetAction("Copy text", Icons.Rounded.ContentCopy) { copyText(context, "Comment", comment.body) })
@@ -238,6 +244,9 @@ private fun CommentMenu(
                     add(SheetAction("Delete", Icons.Rounded.Delete, destructive = true) { stage = CommentMenuStage.Delete })
                 } else if (!deleted) {
                     add(SheetAction("Report", Icons.Outlined.Flag, destructive = true) { stage = CommentMenuStage.Report })
+                    if (onBlock != null) {
+                        add(SheetAction("Block u/${comment.author}", Icons.Rounded.Block, destructive = true) { stage = CommentMenuStage.Block })
+                    }
                 }
             },
         )
@@ -250,6 +259,11 @@ private fun CommentMenu(
         CommentMenuStage.Delete -> ConfirmDeleteDialog(
             what = "comment",
             onConfirm = onDelete,
+            onDismiss = { stage = CommentMenuStage.Done },
+        )
+        CommentMenuStage.Block -> ConfirmBlockDialog(
+            name = comment.author,
+            onConfirm = { onBlock?.invoke() },
             onDismiss = { stage = CommentMenuStage.Done },
         )
         CommentMenuStage.Done -> Unit

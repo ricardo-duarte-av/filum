@@ -21,6 +21,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -108,12 +113,15 @@ fun SubmitRoute(
     LaunchedEffect(state.createdPostId) { state.createdPostId?.let(onPosted) }
     LaunchedEffect(state.postedImage) {
         if (state.postedImage) {
-            container.messenger.show("Posted. Reddit is processing the image")
+            container.messenger.show("Posted. It will appear on your profile once Reddit has processed it")
             onPostedImage()
         }
     }
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.setImage(uri.toString())
+    }
+    val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.setVideo(uri.toString())
     }
     var preview by rememberSaveable { mutableStateOf(false) }
     val busy = state.sending
@@ -192,6 +200,12 @@ fun SubmitRoute(
                         onPick = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         onRemove = { vm.setImage(null) },
                     )
+                    SubmitKind.Video -> VideoPickerCard(
+                        videoUri = state.videoUri,
+                        enabled = !busy,
+                        onPick = { pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+                        onRemove = { vm.setVideo(null) },
+                    )
                     SubmitKind.Link -> OutlinedTextField(
                         state = vm.url,
                         label = { Text("Link") },
@@ -230,6 +244,12 @@ fun SubmitRoute(
                 trailingContent = { Switch(checked = state.sendReplies, onCheckedChange = vm::setSendReplies) },
                 supportingContent = { Text("Get inbox notifications for comments") },
             ) { Text("Send replies to my inbox") }
+            AnimatedVisibility(visible = state.progress != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LoadingIndicator(Modifier.size(32.dp))
+                    Text(state.progress.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             AnimatedVisibility(visible = state.error != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
@@ -262,6 +282,15 @@ private fun KindSwitch(kind: SubmitKind, onKindChange: (SubmitKind) -> Unit) {
         ) {
             Icon(Icons.Rounded.Image, contentDescription = null)
             Text("  Image")
+        }
+        ToggleButton(
+            checked = kind == SubmitKind.Video,
+            onCheckedChange = { onKindChange(SubmitKind.Video) },
+            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+            modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+        ) {
+            Icon(Icons.Rounded.Videocam, contentDescription = null)
+            Text("  Video")
         }
         ToggleButton(
             checked = kind == SubmitKind.Link,
@@ -304,6 +333,61 @@ private fun ImagePickerCard(imageUri: String?, enabled: Boolean, onPick: () -> U
                 )
                 FilledTonalIconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                     Icon(Icons.Rounded.Close, contentDescription = "Remove image")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoPickerCard(videoUri: String?, enabled: Boolean, onPick: () -> Unit, onRemove: () -> Unit) {
+    val context = LocalContext.current
+    // First frame, as a preview of the picked video.
+    val frame by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, videoUri) {
+        value = videoUri?.let { uri ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val retriever = android.media.MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(context, android.net.Uri.parse(uri))
+                        retriever.getFrameAtTime(0)?.asImageBitmap()
+                    } finally {
+                        retriever.release()
+                    }
+                }.getOrNull()
+            }
+        }
+    }
+    Surface(
+        onClick = onPick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 200.dp),
+    ) {
+        if (videoUri == null) {
+            Column(
+                Modifier.padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Rounded.VideoLibrary, contentDescription = null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                Text("Choose a video", style = MaterialTheme.typography.titleMedium)
+                Text("MP4 or MOV, up to 1 GB and 15 minutes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            Box(contentAlignment = Alignment.Center) {
+                frame?.let {
+                    androidx.compose.foundation.Image(
+                        bitmap = it,
+                        contentDescription = "Selected video",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                    )
+                }
+                Icon(Icons.Rounded.PlayCircle, contentDescription = null, Modifier.size(56.dp), tint = androidx.compose.ui.graphics.Color.White)
+                FilledTonalIconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Remove video")
                 }
             }
         }

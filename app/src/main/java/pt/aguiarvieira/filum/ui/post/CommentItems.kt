@@ -101,6 +101,10 @@ data class CommentActions(
     val onReply: (CommentNode.Item) -> Unit,
     val onSave: (CommentNode.Item, Boolean) -> Unit,
     val onMore: (CommentNode.Item) -> Unit,
+    /** False in locked or archived threads. */
+    val canReply: Boolean = true,
+    /** False in archived threads. */
+    val canVote: Boolean = true,
 )
 
 /**
@@ -128,7 +132,7 @@ fun CommentItem(
     Threaded(comment.depth, modifier) {
         // Swipe right to upvote, left to reply.
         SwipeActions(
-            startToEnd = actions?.let {
+            startToEnd = actions?.takeIf { it.canVote }?.let {
                 SwipeAction(
                     icon = Icons.Rounded.ArrowUpward,
                     label = if (comment.vote == Vote.Up) "Remove upvote" else "Upvote",
@@ -136,7 +140,7 @@ fun CommentItem(
                     content = colors.onPrimaryContainer,
                 ) { it.onVote(comment, if (comment.vote == Vote.Up) Vote.None else Vote.Up) }
             },
-            endToStart = actions?.let {
+            endToStart = actions?.takeIf { it.canReply }?.let {
                 SwipeAction(
                     icon = Icons.AutoMirrored.Rounded.Reply,
                     label = "Reply",
@@ -194,10 +198,13 @@ private fun CommentActionBar(comment: CommentNode.Item, actions: CommentActions)
             scoreHidden = comment.scoreHidden,
             onVote = { actions.onVote(comment, it) },
             compact = true,
+            enabled = actions.canVote,
         )
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = { actions.onReply(comment) }, modifier = Modifier.size(IconButtonDefaults.extraSmallContainerSize())) {
-            Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = "Reply", Modifier.size(18.dp))
+        if (actions.canReply) {
+            IconButton(onClick = { actions.onReply(comment) }, modifier = Modifier.size(IconButtonDefaults.extraSmallContainerSize())) {
+                Icon(Icons.AutoMirrored.Rounded.Reply, contentDescription = "Reply", Modifier.size(18.dp))
+            }
         }
         SaveToggle(saved = comment.isSaved, onSavedChange = { actions.onSave(comment, it) }, compact = true)
         IconButton(onClick = { actions.onMore(comment) }, modifier = Modifier.size(IconButtonDefaults.extraSmallContainerSize())) {

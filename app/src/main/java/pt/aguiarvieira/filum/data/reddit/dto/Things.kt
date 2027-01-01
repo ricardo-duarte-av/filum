@@ -66,7 +66,25 @@ data class LinkDto(
     val distinguished: String? = null,
     @SerialName("upvote_ratio") val upvoteRatio: Double = 0.0,
     @SerialName("crosspost_parent") val crosspostParent: String? = null,
+    /** The original post of a crosspost; its media lives there, not on the crosspost. */
+    @SerialName("crosspost_parent_list") val crosspostParentList: List<LinkDto>? = null,
+    @SerialName("poll_data") val pollData: PollDataDto? = null,
     @SerialName("suggested_sort") val suggestedSort: String? = null,
+)
+
+@Serializable
+data class PollDataDto(
+    val options: List<PollOptionDto> = emptyList(),
+    @SerialName("total_vote_count") val totalVoteCount: Int = 0,
+    @SerialName("voting_end_timestamp") val votingEndTimestamp: Long? = null,
+    @SerialName("user_selection") val userSelection: String? = null,
+)
+
+@Serializable
+data class PollOptionDto(
+    val id: String = "",
+    val text: String = "",
+    @SerialName("vote_count") val voteCount: Int? = null,
 )
 
 @Serializable

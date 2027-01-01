@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Collections
@@ -152,6 +155,21 @@ fun PostMetaLine(
                 modifier = Modifier.size(14.dp),
             )
         }
+        if (post.isLocked) {
+            Icon(Icons.Rounded.Lock, contentDescription = "Locked", tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(14.dp))
+        }
+        if (post.isArchived) {
+            Icon(Icons.Rounded.Inventory2, contentDescription = "Archived", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+        }
+        if (post.crosspostSubreddit != null) {
+            Icon(
+                Icons.Rounded.Repeat,
+                contentDescription = "Crossposted from r/${post.crosspostSubreddit}",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+        if (post.poll != null) TagPill("Poll", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
         if (post.isNsfw) TagPill("NSFW", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
         if (post.isSpoiler) TagPill("Spoiler", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
     }
@@ -180,7 +198,7 @@ fun FeedPostActions(post: Post, actions: PostActions, modifier: Modifier = Modif
         return
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        VoteButtons(vote = post.vote, score = post.score, onVote = { onVote(post, it) }, compact = !expanded)
+        VoteButtons(vote = post.vote, score = post.score, onVote = { onVote(post, it) }, compact = !expanded, enabled = post.canVote)
         StatChip(icon = { Icon(Icons.Outlined.ChatBubbleOutline, null, Modifier.size(16.dp)) }, text = formatCount(post.commentCount))
         // The flair takes the free space (ellipsized), pushing save / more to the end.
         Box(Modifier.weight(1f)) { post.flair?.let { FlairPill(it) } }

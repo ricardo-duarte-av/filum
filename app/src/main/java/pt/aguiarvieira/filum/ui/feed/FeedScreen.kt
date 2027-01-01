@@ -44,6 +44,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridS
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.automirrored.rounded.ViewList
@@ -218,6 +219,7 @@ fun FeedScreen(
                     listOf(
                         Triple(SubmitKind.Self, Icons.AutoMirrored.Rounded.Notes, "Text"),
                         Triple(SubmitKind.Image, Icons.Rounded.Image, "Image"),
+                        Triple(SubmitKind.Video, Icons.Rounded.Videocam, "Video"),
                         Triple(SubmitKind.Link, Icons.Rounded.Link, "Link"),
                     ).forEach { (kind, icon, label) ->
                         FloatingActionButtonMenuItem(

@@ -6,7 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -89,8 +94,11 @@ fun AppDrawer(
     val goTo = FeedTarget.parseSubredditInput(query)?.takeIf { name -> shown.orEmpty().none { it.name.equals(name, ignoreCase = true) } }
     val itemPadding = NavigationDrawerItemDefaults.ItemPadding
 
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     ModalDrawerSheet(drawerState = drawerState) {
-        LazyColumn(Modifier.fillMaxWidth()) {
+        // imePadding: the list ends above the keyboard, so the filter and its results stay visible.
+        LazyColumn(Modifier.fillMaxWidth().imePadding(), state = listState) {
             item(key = "header") { DrawerHeader(username, profile, actions.onLogin) }
             item(key = "main") {
                 Column {
@@ -113,6 +121,10 @@ fun AppDrawer(
                     DrawerItem("Settings", Icons.Rounded.Settings, false, onClick = actions.onSettings)
                     DrawerItem("Account", Icons.Rounded.AccountCircle, false, onClick = actions.onAccount)
                     HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+            item(key = "filter") {
+                Column {
                     OutlinedTextField(
                         value = filter,
                         onValueChange = { filter = it },
@@ -122,7 +134,11 @@ fun AppDrawer(
                         shape = RoundedCornerShape(50),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = { goTo?.let { actions.onSelectFeed(FeedTarget.Subreddit(it)) } }),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            // Focusing it scrolls it to the top, with the matches below it.
+                            .onFocusChanged { if (it.isFocused) scope.launch { listState.animateScrollToItem(FILTER_ITEM) } },
                     )
                     goTo?.let { name ->
                         DrawerItem("Go to r/$name", Icons.AutoMirrored.Rounded.TrendingUp, false) { actions.onSelectFeed(FeedTarget.Subreddit(name)) }
@@ -217,3 +233,6 @@ private fun DrawerItem(label: String, icon: ImageVector, selected: Boolean, onCl
         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
     )
 }
+
+/** Index of the filter field's item: after the header and the main entries. */
+private const val FILTER_ITEM = 2

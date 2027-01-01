@@ -309,7 +309,7 @@ private fun FeedMetaLine(post: Post, actions: PostActions) {
 @Composable
 fun postSwipeActions(post: Post, actions: PostActions): Pair<SwipeAction?, SwipeAction?> {
     val colors = MaterialTheme.colorScheme
-    val upvote = actions.onVote?.let { vote ->
+    val upvote = actions.onVote?.takeIf { post.canVote }?.let { vote ->
         SwipeAction(
             icon = Icons.Rounded.ArrowUpward,
             label = if (post.vote == Vote.Up) "Remove upvote" else "Upvote",

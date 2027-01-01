@@ -31,7 +31,18 @@ data class Post(
     val bodyMedia: Map<String, InlineMedia> = emptyMap(),
     /** Full-size media for the viewer, in gallery order. Empty for text posts. */
     val mediaItems: List<MediaItem> = emptyList(),
-)
+    /** No new comments. */
+    val isLocked: Boolean = false,
+    /** Older than six months: no votes or comments. */
+    val isArchived: Boolean = false,
+    /** Subreddit and id of the original post, for crossposts. */
+    val crosspostSubreddit: String? = null,
+    val crosspostId: String? = null,
+    val poll: Poll? = null,
+) {
+    val canReply: Boolean get() = !isLocked && !isArchived
+    val canVote: Boolean get() = !isArchived
+}
 
 enum class Vote(val dir: Int) { Up(1), None(0), Down(-1) }
 

@@ -8,9 +8,12 @@ import pt.aguiarvieira.filum.data.reddit.dto.LinkDto
 import pt.aguiarvieira.filum.data.reddit.dto.Listing
 import pt.aguiarvieira.filum.data.reddit.dto.MediaMetadataDto
 import pt.aguiarvieira.filum.data.reddit.dto.MoreDto
+import pt.aguiarvieira.filum.data.reddit.dto.PollDataDto
 import pt.aguiarvieira.filum.data.reddit.dto.Thing
 import pt.aguiarvieira.filum.model.CommentNode
 import pt.aguiarvieira.filum.model.InlineMedia
+import pt.aguiarvieira.filum.model.Poll
+import pt.aguiarvieira.filum.model.PollOption
 import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.model.PostMedia
 import pt.aguiarvieira.filum.model.Vote
@@ -90,30 +93,50 @@ fun LinkDto.toMedia(): PostMedia? {
     return null
 }
 
-fun LinkDto.toPost(nowEpochSec: Long): Post = Post(
-    id = id,
-    fullname = name,
-    subreddit = subreddit,
-    author = author,
-    title = title,
-    body = selftext.takeIf { it.isNotBlank() },
-    score = score,
-    commentCount = numComments,
-    ageLabel = ageLabel(createdUtc, nowEpochSec),
-    domain = domain.takeIf { it.isNotBlank() && !isSelf },
-    flair = linkFlairText?.takeIf { it.isNotBlank() },
-    media = toMedia(),
-    isNsfw = over18,
-    isSpoiler = spoiler,
-    permalink = permalink,
-    url = url.takeIf { !isSelf },
-    isStickied = stickied,
-    vote = likes.toVote(),
-    isSaved = saved,
-    suggestedCommentSort = suggestedSort?.takeIf { it.isNotBlank() },
-    bodyMedia = if (selftext.isNotBlank()) mediaMetadata.toInlineMedia() else emptyMap(),
-    mediaItems = toMediaItems(),
-)
+fun LinkDto.toPost(nowEpochSec: Long): Post {
+    // A crosspost carries little of its own: the media, text and poll are on the original.
+    val original = crosspostParentList?.firstOrNull()
+    val source = original ?: this
+    val text = selftext.ifBlank { original?.selftext.orEmpty() }
+    return Post(
+        id = id,
+        fullname = name,
+        subreddit = subreddit,
+        author = author,
+        title = title,
+        body = text.takeIf { it.isNotBlank() },
+        score = score,
+        commentCount = numComments,
+        ageLabel = ageLabel(createdUtc, nowEpochSec),
+        domain = source.domain.takeIf { it.isNotBlank() && !source.isSelf },
+        flair = linkFlairText?.takeIf { it.isNotBlank() },
+        media = source.toMedia(),
+        isNsfw = over18 || original?.over18 == true,
+        isSpoiler = spoiler || original?.spoiler == true,
+        permalink = permalink,
+        url = if (original != null) original.url.takeIf { !original.isSelf } else url.takeIf { !isSelf },
+        isStickied = stickied,
+        vote = likes.toVote(),
+        isSaved = saved,
+        suggestedCommentSort = suggestedSort?.takeIf { it.isNotBlank() },
+        bodyMedia = if (text.isNotBlank()) source.mediaMetadata.toInlineMedia() else emptyMap(),
+        mediaItems = source.toMediaItems(),
+        isLocked = locked,
+        isArchived = archived,
+        crosspostSubreddit = original?.subreddit,
+        crosspostId = original?.id,
+        poll = (pollData ?: original?.pollData)?.toPoll(),
+    )
+}
+
+private fun PollDataDto.toPoll(): Poll? = options.takeIf { it.isNotEmpty() }?.let { list ->
+    Poll(
+        options = list.map { PollOption(it.id, it.text, it.voteCount) },
+        totalVotes = totalVoteCount,
+        endsAtMillis = votingEndTimestamp,
+        selectedOptionId = userSelection,
+    )
+}
 
 /** Valid `media_metadata` entries, as embeddable media (animated ones prefer the GIF rendition). */
 internal fun Map<String, MediaMetadataDto>?.toInlineMedia(): Map<String, InlineMedia> =

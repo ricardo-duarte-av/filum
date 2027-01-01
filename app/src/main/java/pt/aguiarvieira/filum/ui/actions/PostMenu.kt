@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -34,7 +35,7 @@ import pt.aguiarvieira.filum.di.LocalAppContainer
 import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.ui.markdown.openInCustomTab
 
-private enum class MenuStage { Sheet, Report, Delete, Done }
+private enum class MenuStage { Sheet, Report, Delete, Block, Done }
 
 /**
  * Everything you can do with a post, as a bottom sheet (long-press in feeds, overflow in the post
@@ -85,7 +86,7 @@ private fun PostMenuContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    VoteButtons(vote = post.vote, score = post.score, onVote = { interactions.votePost(post, it) })
+                    VoteButtons(vote = post.vote, score = post.score, onVote = { interactions.votePost(post, it) }, enabled = post.canVote)
                     SaveToggle(saved = post.isSaved, onSavedChange = { interactions.setPostSaved(post, it) })
                 }
             },
@@ -108,6 +109,19 @@ private fun PostMenuContent(
                     add(SheetAction("Delete", Icons.Rounded.Delete, destructive = true) { stage = MenuStage.Delete })
                 } else {
                     add(SheetAction("Report", Icons.Outlined.Flag, destructive = true) { stage = MenuStage.Report })
+                    if (username != null && post.author != "[deleted]") {
+                        add(SheetAction("Block u/${post.author}", Icons.Rounded.Block, destructive = true) { stage = MenuStage.Block })
+                    }
+                }
+            },
+        )
+        MenuStage.Block -> ConfirmBlockDialog(
+            name = post.author,
+            onDismiss = { stage = MenuStage.Done },
+            onConfirm = {
+                interactions.launchReporting {
+                    interactions.blockUser(post.author)
+                    interactions.setPostHidden(post, hidden = true)
                 }
             },
         )

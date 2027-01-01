@@ -63,7 +63,7 @@ enum class CommentSort(val param: String, val label: String) {
 
 class RedditApiException(val status: Int, message: String) : Exception(message)
 
-enum class SubmitKind(val param: String) { Self("self"), Link("link"), Image("image") }
+enum class SubmitKind(val param: String) { Self("self"), Link("link"), Image("image"), Video("video") }
 
 enum class SearchSort(val param: String, val label: String) {
     Relevance("relevance", "Relevance"),
@@ -251,27 +251,37 @@ class RedditApi(private val http: RedditHttp, private val json: Json) {
         return json.decodeFromString(MediaLeaseDto.serializer(), body)
     }
 
-    /** Image post: [imageUrl] is the uploaded file's URL from the media bucket. */
-    suspend fun submitImage(
+    /**
+     * Image or video post: [mediaUrl] is the uploaded file's URL in the media bucket; videos also
+     * need a [posterUrl]. Reddit answers with a `websocket_url` that announces the post once it has
+     * processed the media.
+     */
+    suspend fun submitMedia(
         subreddit: String,
+        kind: SubmitKind,
         title: String,
-        imageUrl: String,
+        mediaUrl: String,
+        posterUrl: String?,
         flairId: String?,
         flairText: String?,
         nsfw: Boolean,
         spoiler: Boolean,
         sendReplies: Boolean,
-    ): JsonObject? = postJson("api/submit") {
-        append("sr", subreddit)
-        append("kind", "image")
-        append("title", title)
-        append("url", imageUrl)
-        flairId?.let { append("flair_id", it) }
-        flairText?.let { append("flair_text", it) }
-        append("nsfw", nsfw.toString())
-        append("spoiler", spoiler.toString())
-        append("sendreplies", sendReplies.toString())
-        append("resubmit", "true")
+    ): String? {
+        val data = postJson("api/submit") {
+            append("sr", subreddit)
+            append("kind", kind.param)
+            append("title", title)
+            append("url", mediaUrl)
+            posterUrl?.let { append("video_poster_url", it) }
+            flairId?.let { append("flair_id", it) }
+            flairText?.let { append("flair_text", it) }
+            append("nsfw", nsfw.toString())
+            append("spoiler", spoiler.toString())
+            append("sendreplies", sendReplies.toString())
+            append("resubmit", "true")
+        }
+        return (data?.get("websocket_url") as? kotlinx.serialization.json.JsonPrimitive)?.content
     }
 
     // ---- Writes (need a logged-in token with the matching scope) ----
@@ -286,6 +296,11 @@ class RedditApi(private val http: RedditHttp, private val json: Json) {
 
     suspend fun setSaved(fullname: String, saved: Boolean) {
         post(if (saved) "api/save" else "api/unsave") { append("id", fullname) }
+    }
+
+    /** Blocks [name]: their posts, comments and messages stop reaching this account. */
+    suspend fun blockUser(name: String) {
+        post("api/block_user") { append("name", name) }
     }
 
     suspend fun setHidden(fullname: String, hidden: Boolean) {
@@ -354,7 +369,7 @@ class RedditApi(private val http: RedditHttp, private val json: Json) {
             when (kind) {
                 SubmitKind.Self -> append("text", body.orEmpty())
                 SubmitKind.Link -> append("url", url.orEmpty())
-                SubmitKind.Image -> error("Image posts go through submitImage")
+                SubmitKind.Image, SubmitKind.Video -> error("Image and video posts go through submitMedia")
             }
             flairId?.let { append("flair_id", it) }
             flairText?.let { append("flair_text", it) }

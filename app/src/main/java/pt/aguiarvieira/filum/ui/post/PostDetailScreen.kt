@@ -14,6 +14,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import pt.aguiarvieira.filum.data.media.MediaActions
+import pt.aguiarvieira.filum.ui.markdown.openInCustomTab
+import pt.aguiarvieira.filum.ui.markdown.RedditLink
+import pt.aguiarvieira.filum.ui.markdown.LocalRedditLinkHandler
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.Surface
@@ -221,7 +230,22 @@ fun PostDetailScreen(
                 }
             }
             // M3 Expressive floating toolbar with the primary action (reply) as its FAB.
-            HorizontalFloatingToolbar(
+            val toolbarModifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp)
+            if (!post.canReply) {
+                // Locked or archived: no reply button.
+                HorizontalFloatingToolbar(
+                    expanded = true,
+                    colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+                    modifier = toolbarModifier,
+                ) {
+                    VoteButtons(vote = post.vote, score = post.score, onVote = onVote, enabled = post.canVote)
+                    SaveToggle(saved = post.isSaved, onSavedChange = onSave)
+                    IconButton(onClick = onMore) { Icon(Icons.Rounded.MoreVert, contentDescription = "More actions") }
+                }
+            } else HorizontalFloatingToolbar(
                 expanded = true,
                 floatingActionButton = {
                     FloatingToolbarDefaults.VibrantFloatingActionButton(
@@ -233,10 +257,7 @@ fun PostDetailScreen(
                     }
                 },
                 colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 16.dp),
+                modifier = toolbarModifier,
             ) {
                 VoteButtons(vote = post.vote, score = post.score, onVote = onVote)
                 SaveToggle(saved = post.isSaved, onSavedChange = onSave)
@@ -262,11 +283,59 @@ private fun PostHeader(post: Post, onOpenSubreddit: ((String) -> Unit)?, onOpenM
                 sharedKey = SharedKeys.postMedia(post.id, "detail"),
             )
         }
+        post.crosspostSubreddit?.let { from ->
+            val openLink = LocalRedditLinkHandler.current
+            NoticeRow(
+                icon = Icons.Rounded.Repeat,
+                text = "Crossposted from r/$from",
+                action = "Open original",
+                onClick = post.crosspostId?.let { id -> { openLink(RedditLink.Post(id)) } },
+            )
+        }
+        when {
+            post.isArchived -> NoticeRow(Icons.Rounded.Inventory2, "Archived: no new votes or comments")
+            post.isLocked -> NoticeRow(Icons.Rounded.Lock, "Locked: no new comments")
+        }
         (post.mediaItems.singleOrNull() as? MediaItem.External)?.let { link ->
             LinkRow(url = link.url, domain = post.domain, onClick = onOpenMedia?.let { open -> { open(post) } })
         }
         post.body?.let { RedditMarkdown(it, style = MaterialTheme.typography.bodyLarge, media = post.bodyMedia) }
+        post.poll?.let { poll ->
+            val context = LocalContext.current
+            PollCard(poll, onVoteOnReddit = { openInCustomTab(context, MediaActions.permalink(post)) })
+        }
         PostStats(post)
+    }
+}
+
+/** A one-line note under the title (crosspost, locked, archived), optionally with an action. */
+@Composable
+private fun NoticeRow(icon: ImageVector, text: String, action: String? = null, onClick: (() -> Unit)? = null) {
+    Surface(
+        onClick = { onClick?.invoke() },
+        enabled = onClick != null,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (action != null && onClick != null) {
+                Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+        }
     }
 }
 

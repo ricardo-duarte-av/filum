@@ -15,6 +15,8 @@ import pt.aguiarvieira.filum.data.CommunityRepository
 import pt.aguiarvieira.filum.data.DraftStore
 import pt.aguiarvieira.filum.data.UserRepository
 import pt.aguiarvieira.filum.data.media.MediaUploader
+import pt.aguiarvieira.filum.data.media.SubmissionWatcher
+import io.ktor.client.plugins.websocket.WebSockets
 import pt.aguiarvieira.filum.data.InteractionRepository
 import pt.aguiarvieira.filum.data.LinkInbox
 import pt.aguiarvieira.filum.data.Messenger
@@ -68,11 +70,27 @@ class AppContainer(context: Context) {
     /** Outlives screens: writes started from a closing sheet or dialog still finish. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val messenger = Messenger()
-    val interactions by lazy { InteractionRepository(api, auth, posts, json, messenger, appScope, MediaUploader(mediaHttp)) }
+    val interactions by lazy { InteractionRepository(api, auth, posts, json, messenger, appScope, MediaUploader(uploadHttp), SubmissionWatcher(socketHttp)) }
     val communities = CommunityRepository(api, json)
     val users = UserRepository(api, posts, json)
     val drafts = DraftStore()
     val links = LinkInbox()
+
+    /** Uploads to Reddit's media bucket: no credentials, and long enough for a big video. */
+    private val uploadHttp = engine.config {
+        expectSuccess = false
+        install(UserAgent) { agent = userAgent }
+        install(HttpTimeout) {
+            requestTimeoutMillis = 30 * 60_000
+            socketTimeoutMillis = 120_000
+        }
+    }
+
+    /** Reddit's "your post is ready" websocket after an image or video post. */
+    private val socketHttp = engine.config {
+        install(UserAgent) { agent = userAgent }
+        install(WebSockets)
+    }
 
     /** Third-party media hosts (redgifs, streamable): plain client, no Reddit credentials. */
     private val mediaHttp = engine.config {

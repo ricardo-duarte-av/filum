@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import pt.aguiarvieira.filum.data.media.UploadFile
 import pt.aguiarvieira.filum.data.reddit.RedditApi
 import pt.aguiarvieira.filum.data.reddit.ReportReason
 import pt.aguiarvieira.filum.data.reddit.SubmitKind
@@ -50,6 +51,7 @@ class InteractionRepository(
     private val messenger: Messenger,
     private val scope: CoroutineScope,
     private val uploader: pt.aguiarvieira.filum.data.media.MediaUploader,
+    private val watcher: pt.aguiarvieira.filum.data.media.SubmissionWatcher,
     private val nowEpochSec: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
     private val writes = Mutex()
@@ -172,24 +174,37 @@ class InteractionRepository(
         write("send messages") { api.compose(to.removePrefix("u/").removePrefix("/u/"), subject, markdown) }
 
     /**
-     * Image post: lease, upload, submit. Reddit announces the new post's id only over a websocket,
-     * so this returns nothing; the post shows up on the user's profile.
+     * Image or video post: lease and upload the file (and a video's poster frame), submit, then
+     * wait for Reddit to announce the new post. Returns its id, or null if Reddit didn't say in time;
+     * the post then shows up on the user's profile.
      */
-    suspend fun submitImage(
+    suspend fun submitMedia(
         subreddit: String,
+        kind: SubmitKind,
         title: String,
-        image: ByteArray,
-        fileName: String,
-        mimeType: String,
+        file: UploadFile,
+        poster: UploadFile?,
         flairId: String?,
         flairText: String?,
         nsfw: Boolean,
         spoiler: Boolean,
         sendReplies: Boolean,
-    ) = write("post") {
-        val lease = api.mediaAssetLease(fileName, mimeType)
-        val url = uploader.upload(lease, image, fileName, mimeType)
-        api.submitImage(subreddit, title, url, flairId, flairText, nsfw, spoiler, sendReplies)
+        onSubmitted: () -> Unit = {},
+    ): String? {
+        requireUser("post")
+        // Uploads run outside the write lock, so votes and saves don't wait behind a long video.
+        val url = uploader.upload(api.mediaAssetLease(file.fileName, file.mimeType), file)
+        val posterUrl = poster?.let { uploader.upload(api.mediaAssetLease(it.fileName, it.mimeType), it) }
+        val websocket = write("post") {
+            api.submitMedia(subreddit, kind, title, url, posterUrl, flairId, flairText, nsfw, spoiler, sendReplies)
+        }
+        onSubmitted()
+        return websocket?.let { watcher.awaitPostId(it) }
+    }
+
+    suspend fun blockUser(name: String) {
+        write("block users") { api.blockUser(name) }
+        messenger.show("Blocked u/$name")
     }
 
     suspend fun report(fullname: String, subreddit: String, reason: ReportReason) =
