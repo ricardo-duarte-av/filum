@@ -1,5 +1,6 @@
 package pt.aguiarvieira.filum.ui.feed
 
+import pt.aguiarvieira.filum.ui.common.readableWidth
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -58,7 +59,7 @@ fun PostListLayout(
     state: LazyListState = rememberLazyListState(),
     header: (@Composable () -> Unit)? = null,
 ) {
-    LazyColumn(state = state, contentPadding = contentPadding) {
+    LazyColumn(state = state, contentPadding = contentPadding, modifier = Modifier.readableWidth()) {
         header?.let { item(key = "header", contentType = "header") { it() } }
         items(count = posts.itemCount, key = posts.itemKey { it.id }, contentType = { "post" }) { index ->
             val post = posts[index]?.let(actions.current) ?: return@items
@@ -127,6 +128,7 @@ fun PostCardLayout(
         state = state,
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.readableWidth(),
     ) {
         header?.let { item(key = "header", contentType = "header") { it() } }
         items(count = posts.itemCount, key = posts.itemKey { it.id }, contentType = { "post" }) { index ->

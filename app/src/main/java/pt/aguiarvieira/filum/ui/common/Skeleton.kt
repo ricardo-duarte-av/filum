@@ -98,7 +98,7 @@ private fun variant(slot: Int) = slot % 4
 fun FeedSkeleton(layout: FeedLayout, contentPadding: PaddingValues, count: Int = 8) {
     ShimmerHost {
         when (layout) {
-            FeedLayout.List -> LazyColumn(contentPadding = contentPadding, userScrollEnabled = false) {
+            FeedLayout.List -> LazyColumn(contentPadding = contentPadding, userScrollEnabled = false, modifier = Modifier.readableWidth()) {
                 items(count) { slot ->
                     val shape = MaterialTheme.shapes.medium
                     Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp).layoutMorph(slot, shape)) {
@@ -120,6 +120,7 @@ fun FeedSkeleton(layout: FeedLayout, contentPadding: PaddingValues, count: Int =
                 contentPadding = contentPadding,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 userScrollEnabled = false,
+                modifier = Modifier.readableWidth(),
             ) {
                 items(count) { slot ->
                     val shape = MaterialTheme.shapes.large

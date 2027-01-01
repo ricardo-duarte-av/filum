@@ -1,5 +1,6 @@
 package pt.aguiarvieira.filum.ui.search
 
+import pt.aguiarvieira.filum.ui.common.readableWidth
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -230,7 +231,7 @@ private fun <T : Any> PagedList(
         }
         refresh is LoadState.Error && items.itemCount == 0 -> Hint(refresh.error.message ?: "Search failed")
         refresh is LoadState.NotLoading && items.itemCount == 0 -> Hint(empty)
-        else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        else -> LazyColumn(Modifier.fillMaxSize().readableWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
             content()
             item(key = "footer") { PagingFooter(items) }
         }

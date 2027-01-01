@@ -32,6 +32,9 @@ data object ClientSetupKey : NavKey
 @Serializable
 data object SettingsKey : NavKey
 
+@Serializable
+data object AboutKey : NavKey
+
 /** Full-screen media of a (cached) post; [origin] names the shared-element source ("feed"/"detail"). */
 @Serializable
 data class MediaKey(val postId: String, val index: Int = 0, val origin: String? = null) : NavKey

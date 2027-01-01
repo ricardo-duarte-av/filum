@@ -1,5 +1,6 @@
 package pt.aguiarvieira.filum.ui.user
 
+import pt.aguiarvieira.filum.ui.common.readableWidth
 import pt.aguiarvieira.filum.ui.motion.SharedKeys
 import pt.aguiarvieira.filum.ui.motion.containerTransform
 import pt.aguiarvieira.filum.ui.motion.sharedText
@@ -122,7 +123,7 @@ fun UserRoute(
             )
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize().readableWidth(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp)) {
             item(key = "header") { ProfileHeader(name, profile, error, onRetry = vm::loadProfile, nameMorphKey = titleMorphKey) }
             stickyHeader(key = "tabs") {
                 Surface(color = MaterialTheme.colorScheme.surface) {

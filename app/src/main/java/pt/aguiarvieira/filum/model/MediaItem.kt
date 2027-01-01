@@ -38,6 +38,8 @@ sealed interface MediaItem {
         /** A single-file MP4 to download (Reddit's fallback has no audio track). */
         val downloadUrl: String? = null,
         val downloadHasAudio: Boolean = true,
+        /** DASH manifest holding the separate audio track to mux into [downloadUrl] (v.redd.it). */
+        val dashManifestUrl: String? = null,
     ) : MediaItem
 
     /** A video on a host that needs an API call to find the file. */

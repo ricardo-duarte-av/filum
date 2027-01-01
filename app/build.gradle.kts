@@ -93,6 +93,7 @@ kotlin {
         optIn.addAll(
             "androidx.compose.material3.ExperimentalMaterial3Api",
             "androidx.compose.material3.ExperimentalMaterial3ExpressiveApi",
+            "androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi",
             "androidx.compose.animation.ExperimentalSharedTransitionApi",
             "androidx.compose.foundation.layout.ExperimentalLayoutApi",
             "androidx.media3.common.util.UnstableApi",
@@ -126,6 +127,9 @@ dependencies {
     implementation(libs.compose.animation)
     implementation(libs.compose.material3)
     implementation(libs.compose.material3.adaptive)
+    implementation(libs.compose.material3.adaptive.layout)
+    implementation(libs.compose.material3.adaptive.navigation)
+    implementation(libs.compose.material3.adaptive.navigation3)
     implementation(libs.compose.material.icons.extended)
 
     implementation(libs.kotlinx.serialization.json)

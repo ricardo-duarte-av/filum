@@ -1,11 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon layer (Android 13+): the system tints it, so only the shape matters. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#00000000" android:strokeColor="#FF000000"
-        android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M34,70 C34,52 50,44 54,54 C58,64 74,58 74,40" />
-    <path android:fillColor="#FF000000"
-        android:pathData="M68,32 a6,6 0 1,1 12,0 a6,6 0 1,1 -12,0 Z" />
-    <path android:fillColor="#FF000000"
-        android:pathData="M30,74 a4,4 0 1,1 8,0 a4,4 0 1,1 -8,0 Z" />
+    <path android:strokeColor="#FF000000" android:strokeWidth="5.2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M47.6,63.2 L63.6,63.2 C69.76,63.2 74.8,58.16 74.8,52 L74.8,45.6 C74.8,39.44 69.76,34.4 63.6,34.4 L47.6,34.4 C41.44,34.4 36.4,39.44 36.4,45.6 L36.4,52 C36.4,57.2 39.2,61.2 43.2,62.8 C42,67.2 38.8,70.8 34.8,72.8" />
+    <path android:strokeColor="#FF000000" android:strokeWidth="4.6"
+        android:strokeLineCap="round" android:strokeAlpha="0.7"
+        android:pathData="M44.4,44.8 L66,44.8 M50.8,52.8 L63.6,52.8" />
+    <path android:fillColor="#FF000000" android:pathData="M31.1,72.8 a3.7,3.7 0 1,0 7.4,0 a3.7,3.7 0 1,0 -7.4,0 Z" />
 </vector>

@@ -1,5 +1,6 @@
 package pt.aguiarvieira.filum.di
 
+import pt.aguiarvieira.filum.data.media.VideoDownloader
 import android.content.Context
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.ktor.client.HttpClient
@@ -80,6 +81,13 @@ class AppContainer(context: Context) {
         install(HttpTimeout) { requestTimeoutMillis = 20_000 }
     }
     val media = MediaResolver(mediaHttp, json)
+
+    /** Long downloads (videos): no overall request timeout, only a stalled-socket one. */
+    val videoDownloader = VideoDownloader(context, engine.config {
+        expectSuccess = false
+        install(UserAgent) { agent = userAgent }
+        install(HttpTimeout) { socketTimeoutMillis = 30_000 }
+    })
 }
 
 val LocalAppContainer = staticCompositionLocalOf<AppContainer> {

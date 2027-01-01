@@ -1,5 +1,6 @@
 package pt.aguiarvieira.filum.ui.post
 
+import pt.aguiarvieira.filum.ui.common.readableWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -119,6 +120,7 @@ fun PostDetailScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
+                modifier = Modifier.readableWidth(),
                 contentPadding = PaddingValues(
                     top = padding.calculateTopPadding(),
                     bottom = padding.calculateBottomPadding() + 112.dp,

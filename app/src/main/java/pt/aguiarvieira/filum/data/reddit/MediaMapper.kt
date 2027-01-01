@@ -104,6 +104,7 @@ private fun RedditVideoDto.toItem(previewUrl: String?): MediaItem.Video {
         downloadUrl = fallbackUrl,
         // fallback_url is video-only; audio is a separate DASH track.
         downloadHasAudio = isGif || !hasAudio,
+        dashManifestUrl = dashUrl.takeIf { !isGif && hasAudio },
     )
 }
 

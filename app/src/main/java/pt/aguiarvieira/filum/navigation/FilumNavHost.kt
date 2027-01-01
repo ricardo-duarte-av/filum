@@ -1,5 +1,16 @@
 package pt.aguiarvieira.filum.navigation
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.automirrored.rounded.Article
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +24,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import pt.aguiarvieira.filum.ui.drawer.AppDrawer
 import pt.aguiarvieira.filum.ui.settings.SettingsRoute
+import pt.aguiarvieira.filum.ui.about.AboutRoute
 import pt.aguiarvieira.filum.ui.drawer.DrawerActions
 import pt.aguiarvieira.filum.ui.inbox.InboxRoute
 import pt.aguiarvieira.filum.ui.inbox.NewMessageRoute
@@ -66,6 +78,33 @@ import pt.aguiarvieira.filum.ui.motion.LocalSharedTransitionScope
 import pt.aguiarvieira.filum.ui.post.PostRoute
 import pt.aguiarvieira.filum.ui.setup.ClientSetupRoute
 
+/** Metadata of list destinations; the detail pane shows [PostPlaceholder] until a post opens. */
+private val listPane = ListDetailSceneStrategy.listPane(detailPlaceholder = { PostPlaceholder() })
+
+@Composable
+private fun PostPlaceholder() {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxSize()) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Icon(
+                Icons.AutoMirrored.Rounded.Article,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(56.dp),
+            )
+            Text(
+                "Pick a post to read it here",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+    }
+}
+
 @Composable
 fun FilumNavHost(accountName: String?) {
     val backStack = rememberNavBackStack(FeedKey())
@@ -73,10 +112,21 @@ fun FilumNavHost(accountName: String?) {
     val context = LocalContext.current
     val scrim = HorizontalSharedAxisNavigationTransitions.scrimColor
     val pop: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
+    // Tablets, foldables and wide windows: lists (feeds, profiles, search, inbox) stay on the left and
+    // posts open beside them. Phones get a single pane, exactly as before (the strategy yields).
+    val listDetail = rememberListDetailSceneStrategy<NavKey>(
+        backNavigationBehavior = BackNavigationBehavior.PopUntilContentChange,
+    )
+    val twoPane = listDetail.directive.maxHorizontalPartitions > 1
     // Keys must be unique in the back stack: re-opening something already open brings it to the top
     // (or pops back to it when it's the root).
-    val navigate: (NavKey) -> Unit = { key ->
+    val navigate: (NavKey) -> Unit = navigate@{ key ->
         val target = key.destination()
+        // Side by side, a new post replaces the one in the detail pane instead of piling up.
+        if (twoPane && key is PostKey && backStack.lastOrNull() is PostKey && backStack.none { it.destination() == target }) {
+            backStack[backStack.lastIndex] = key
+            return@navigate
+        }
         when (val index = backStack.indexOfFirst { it.destination() == target }) {
             -1 -> backStack.add(key)
             0 -> while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
@@ -233,6 +283,7 @@ fun FilumNavHost(accountName: String?) {
                     rememberViewModelStoreNavEntryDecorator(),
                 ),
                 sharedTransitionScope = this,
+                sceneStrategies = listOf(listDetail),
                 // Material 3 horizontal shared axis, matching the system's cross-activity motion.
                 transitionSpec = { HorizontalSharedAxisNavigationTransitions.forwardTransform() },
                 popTransitionSpec = { HorizontalSharedAxisNavigationTransitions.backwardTransform() },
@@ -245,7 +296,7 @@ fun FilumNavHost(accountName: String?) {
                     )
                 },
                 entryProvider = entryProvider {
-                    entry<FeedKey> { key ->
+                    entry<FeedKey>(metadata = { _: FeedKey -> listPane }) { key ->
                         val isRoot = backStack.firstOrNull() == key
                         val target = FeedTarget.of(key.subreddit, key.multiPath, key.multiName)
                         Destination {
@@ -278,7 +329,8 @@ fun FilumNavHost(accountName: String?) {
                         // Posts morph out of the card or row they were opened from; other focused
                         // threads (continue this thread, links) use shared axis.
                         metadata = { key: PostKey ->
-                            if (key.focusCommentId == null || key.morphFrom != null) ContainerTransformDestination.metadata else emptyMap()
+                            (if (key.focusCommentId == null || key.morphFrom != null) ContainerTransformDestination.metadata else emptyMap()) +
+                                ListDetailSceneStrategy.detailPane()
                         },
                     ) { key ->
                         Destination {
@@ -306,7 +358,10 @@ fun FilumNavHost(accountName: String?) {
                         }
                     }
                     entry<SettingsKey> {
-                        Destination { SettingsRoute(onBack = pop) }
+                        Destination { SettingsRoute(onBack = pop, onAbout = { navigate(AboutKey) }) }
+                    }
+                    entry<AboutKey> {
+                        Destination { AboutRoute(onBack = pop) }
                     }
                     entry<ClientSetupKey> {
                         Destination { ClientSetupRoute(onDone = pop, onBack = pop) }
@@ -337,7 +392,7 @@ fun FilumNavHost(accountName: String?) {
                         } }
                     }
                     entry<SearchKey>(
-                        metadata = { k: SearchKey -> if (k.morphFrom != null) ContainerTransformDestination.metadata else emptyMap() },
+                        metadata = { k: SearchKey -> (if (k.morphFrom != null) ContainerTransformDestination.metadata else emptyMap()) + listPane },
                     ) { key ->
                         Destination { Morph(key.morphFrom) {
                             SearchRoute(
@@ -351,7 +406,7 @@ fun FilumNavHost(accountName: String?) {
                             )
                         } }
                     }
-                    entry<UserKey> { key ->
+                    entry<UserKey>(metadata = { _: UserKey -> listPane }) { key ->
                         Destination {
                             UserRoute(
                                 name = key.name,
@@ -367,7 +422,7 @@ fun FilumNavHost(accountName: String?) {
                             )
                         }
                     }
-                    entry<InboxKey> {
+                    entry<InboxKey>(metadata = { _: InboxKey -> listPane }) {
                         Destination {
                             InboxRoute(
                                 onBack = pop,

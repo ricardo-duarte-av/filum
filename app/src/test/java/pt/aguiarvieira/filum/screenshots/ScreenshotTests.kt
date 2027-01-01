@@ -44,6 +44,7 @@ import pt.aguiarvieira.filum.data.Appearance
 import pt.aguiarvieira.filum.data.ThemeMode
 import pt.aguiarvieira.filum.ui.common.FeedSkeleton
 import pt.aguiarvieira.filum.ui.settings.SettingsScreen
+import pt.aguiarvieira.filum.ui.about.AboutScreen
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.rememberDrawerState
 import pt.aguiarvieira.filum.model.Community
@@ -107,6 +108,14 @@ class ScreenshotTests {
             FeedSkeleton(FeedLayout.List, PaddingValues(top = 16.dp))
         }
     }
+
+    @Test fun about_light() = snap("about_light", dark = false) {
+        AboutScreen(onBack = {}, onOpen = {})
+    }
+
+    /** Wide window: the card feed keeps a readable width instead of stretching edge to edge. */
+    @Config(qualifiers = RobolectricDeviceQualifiers.MediumTablet)
+    @Test fun feed_card_tablet_light() = feed(FeedLayout.Card, dark = false, name = "feed_card_tablet_light")
 
     @Test fun settings_dark() = snap("settings_dark", dark = true) {
         SettingsScreen(

@@ -18,6 +18,8 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Info
+import pt.aguiarvieira.filum.BuildConfig
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,7 +47,7 @@ import pt.aguiarvieira.filum.data.ThemeMode
 import pt.aguiarvieira.filum.di.LocalAppContainer
 
 @Composable
-fun SettingsRoute(onBack: () -> Unit) {
+fun SettingsRoute(onBack: () -> Unit, onAbout: () -> Unit = {}) {
     val container = LocalAppContainer.current
     val settings = container.settings
     val scope = rememberCoroutineScope()
@@ -61,6 +63,7 @@ fun SettingsRoute(onBack: () -> Unit) {
         onImageColors = { scope.launch { settings.setImageColors(it) } },
         onBlurNsfw = { scope.launch { settings.setBlurNsfw(it) } },
         onBlurSpoilers = { scope.launch { settings.setBlurSpoilers(it) } },
+        onAbout = onAbout,
     )
 }
 
@@ -76,6 +79,7 @@ fun SettingsScreen(
     onBlurNsfw: (Boolean) -> Unit,
     onBlurSpoilers: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onAbout: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -134,6 +138,12 @@ fun SettingsScreen(
                 checked = filters.blurSpoilers,
                 onCheckedChange = onBlurSpoilers,
             )
+            Section("Filum")
+            ListItem(
+                onClick = onAbout,
+                leadingContent = { Icon(Icons.Rounded.Info, contentDescription = null) },
+                supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}, source code, licences") },
+            ) { Text("About") }
         }
     }
 }

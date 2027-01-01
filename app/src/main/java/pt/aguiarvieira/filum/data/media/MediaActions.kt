@@ -9,6 +9,8 @@ import android.widget.Toast
 import androidx.core.content.getSystemService
 import pt.aguiarvieira.filum.model.MediaItem
 import pt.aguiarvieira.filum.model.Post
+import pt.aguiarvieira.filum.FilumApplication
+import kotlinx.coroutines.launch
 
 /** Download / share / open helpers for the media viewer. */
 object MediaActions {
@@ -32,6 +34,21 @@ object MediaActions {
             append(post.subreddit.ifBlank { "filum" }).append('_').append(post.id)
             if (post.mediaItems.size > 1) append('_').append(index + 1)
             append('.').append(ext)
+        }
+        // Reddit videos: fetch the separate audio track and merge it in, on the device.
+        if (item is MediaItem.Video && !item.downloadHasAudio && item.dashManifestUrl != null) {
+            val container = (context.applicationContext as FilumApplication).container
+            val app = context.applicationContext
+            Toast.makeText(context, "Downloading…", Toast.LENGTH_SHORT).show()
+            container.appScope.launch {
+                runCatching { container.videoDownloader.saveWithAudio(url, item.dashManifestUrl, name) }
+                    .onSuccess { withSound ->
+                        val note = if (withSound) "" else " (no sound track found)"
+                        Toast.makeText(app, "Saved to Movies/Filum$note", Toast.LENGTH_SHORT).show()
+                    }
+                    .onFailure { Toast.makeText(app, "Download failed", Toast.LENGTH_SHORT).show() }
+            }
+            return
         }
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(post.title.take(80))
