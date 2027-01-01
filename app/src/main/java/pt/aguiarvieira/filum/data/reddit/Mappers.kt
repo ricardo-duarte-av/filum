@@ -72,7 +72,8 @@ fun LinkDto.toMedia(): PostMedia? {
         )
     }
 
-    if (imageSrc != null && imageSrc.width > 0 && imageSrc.height > 0 && preview?.enabled != false) {
+    // Reddit disables the preview of link posts (YouTube, articles) but still serves the image.
+    if (imageSrc != null && imageSrc.width > 0 && imageSrc.height > 0 && (preview?.enabled != false || !isSelf)) {
         val source = image?.source
         val ratio = if (source != null && source.width > 0 && source.height > 0) {
             source.width.toFloat() / source.height

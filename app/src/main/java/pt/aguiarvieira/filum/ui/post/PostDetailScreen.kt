@@ -14,6 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextOverflow
+import pt.aguiarvieira.filum.model.MediaItem
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Sort
@@ -257,8 +262,44 @@ private fun PostHeader(post: Post, onOpenSubreddit: ((String) -> Unit)?, onOpenM
                 sharedKey = SharedKeys.postMedia(post.id, "detail"),
             )
         }
+        (post.mediaItems.singleOrNull() as? MediaItem.External)?.let { link ->
+            LinkRow(url = link.url, domain = post.domain, onClick = onOpenMedia?.let { open -> { open(post) } })
+        }
         post.body?.let { RedditMarkdown(it, style = MaterialTheme.typography.bodyLarge, media = post.bodyMedia) }
         PostStats(post)
+    }
+}
+
+/** The post's link (YouTube, an article…): tapping it opens the owning app or a browser. */
+@Composable
+private fun LinkRow(url: String, domain: String?, onClick: (() -> Unit)?) {
+    Surface(
+        onClick = { onClick?.invoke() },
+        enabled = onClick != null,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Rounded.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+                domain?.let {
+                    Text(it, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(
+                    url,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "Open link", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
