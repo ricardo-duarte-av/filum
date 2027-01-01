@@ -25,6 +25,8 @@ import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.RemoveCircle
@@ -106,6 +108,7 @@ fun ModRoute(
     onBack: () -> Unit,
     onOpenPost: (postId: String, commentId: String?) -> Unit,
     onOpenModmail: (conversationId: String) -> Unit,
+    onNewModmail: (subreddit: String?, to: String?) -> Unit,
     onOpenUser: (String) -> Unit,
 ) {
     val container = LocalAppContainer.current
@@ -123,6 +126,7 @@ fun ModRoute(
 
     // Ban / mute dialogs: from a queue item's menu or the Users tab.
     var banTarget by remember { mutableStateOf<BanRequest?>(null) }
+    var removing by remember { mutableStateOf<ModItem?>(null) }
 
     Scaffold(
         topBar = {
@@ -188,6 +192,13 @@ fun ModRoute(
             }
         },
         floatingActionButton = {
+            if (tab == ModTab.Modmail) {
+                ExtendedFloatingActionButton(
+                    text = { Text("New message") },
+                    icon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                    onClick = { onNewModmail(subreddit, null) },
+                )
+            }
             if (tab == ModTab.Users && subreddit != null) {
                 val relation by vm.relation.collectAsStateWithLifecycle()
                 ExtendedFloatingActionButton(
@@ -235,6 +246,8 @@ fun ModRoute(
                         onOpenPost = onOpenPost,
                         onOpenUser = onOpenUser,
                         onBan = { item, author -> banTarget = BanRequest(item.subreddit, author, mute = false) },
+                        onRemove = { item -> removing = item },
+                        onMessage = { item, author -> onNewModmail(item.subreddit, author) },
                     )
                     current == ModTab.Modmail -> ModmailTab(vm, onOpenModmail)
                     current == ModTab.Log -> LogTab(vm)
@@ -242,6 +255,15 @@ fun ModRoute(
                 }
             }
         }
+    }
+
+    removing?.let { item ->
+        RemovalDialog(
+            subreddit = item.subreddit,
+            what = if (item is ModItem.PostItem) "post" else "comment",
+            onDismiss = { removing = null },
+            onRemove = { removal -> vm.remove(item, removal) },
+        )
     }
 
     banTarget?.let { request ->
@@ -318,6 +340,8 @@ private fun QueueTab(
     onOpenPost: (String, String?) -> Unit,
     onOpenUser: (String) -> Unit,
     onBan: (ModItem, String) -> Unit,
+    onRemove: (ModItem) -> Unit,
+    onMessage: (ModItem, String) -> Unit,
 ) {
     val items = vm.queueItems.collectAsLazyPagingItems()
     PagedList(items, empty, key = { it.key }) { item ->
@@ -330,9 +354,10 @@ private fun QueueTab(
                 }
             },
             onApprove = { vm.approve(item) },
-            onRemove = { spam -> vm.remove(item, spam) },
+            onRemove = { spam -> if (spam) vm.remove(item, spam = true) else onRemove(item) },
             onOpenUser = onOpenUser,
             onBan = { author -> onBan(item, author) },
+            onMessage = { author -> onMessage(item, author) },
         )
     }
 }
@@ -345,6 +370,7 @@ private fun QueueRow(
     onRemove: (spam: Boolean) -> Unit,
     onOpenUser: (String) -> Unit,
     onBan: (String) -> Unit,
+    onMessage: (String) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val author = when (item) {
@@ -445,6 +471,14 @@ private fun QueueRow(
                                 )
                             }
                             if (author != "[deleted]") {
+                                DropdownMenuItem(
+                                    text = { Text("Send modmail to u/$author") },
+                                    leadingIcon = { Icon(Icons.Rounded.Mail, contentDescription = null) },
+                                    onClick = {
+                                        menu = false
+                                        onMessage(author)
+                                    },
+                                )
                                 DropdownMenuItem(
                                     text = { Text("Ban u/$author…") },
                                     leadingIcon = { Icon(Icons.Rounded.Block, contentDescription = null) },

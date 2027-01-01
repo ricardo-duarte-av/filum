@@ -1,5 +1,6 @@
 package pt.aguiarvieira.filum.navigation
 
+import pt.aguiarvieira.filum.ui.mod.NewModmailRoute
 import pt.aguiarvieira.filum.ui.mod.ModmailThreadRoute
 import pt.aguiarvieira.filum.ui.mod.ModRoute
 import androidx.compose.foundation.layout.Arrangement
@@ -125,8 +126,8 @@ fun FilumNavHost(accountName: String?) {
     val navigate: (NavKey) -> Unit = navigate@{ key ->
         val target = key.destination()
         // Side by side, a new post replaces the one in the detail pane instead of piling up.
-        val detail = key is PostKey || key is ModmailThreadKey
-        val lastIsDetail = backStack.lastOrNull().let { it is PostKey || it is ModmailThreadKey }
+        val detail = key is PostKey || key is ModmailThreadKey || key is NewModmailKey
+        val lastIsDetail = backStack.lastOrNull().let { it is PostKey || it is ModmailThreadKey || it is NewModmailKey }
         if (twoPane && detail && lastIsDetail && backStack.none { it.destination() == target }) {
             backStack[backStack.lastIndex] = key
             return@navigate
@@ -348,7 +349,21 @@ fun FilumNavHost(accountName: String?) {
                                 onBack = pop,
                                 onOpenPost = { postId, commentId -> navigate(PostKey(postId, commentId)) },
                                 onOpenModmail = { id -> navigate(ModmailThreadKey(id)) },
+                                onNewModmail = { sub, to -> navigate(NewModmailKey(sub, to)) },
                                 onOpenUser = openUser,
+                            )
+                        }
+                    }
+                    entry<NewModmailKey>(metadata = { _: NewModmailKey -> ListDetailSceneStrategy.detailPane() }) { key ->
+                        Destination {
+                            NewModmailRoute(
+                                subreddit = key.subreddit,
+                                to = key.to,
+                                onSent = { id ->
+                                    pop()
+                                    navigate(ModmailThreadKey(id))
+                                },
+                                onBack = pop,
                             )
                         }
                     }

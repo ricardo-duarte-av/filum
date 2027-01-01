@@ -22,6 +22,8 @@ import pt.aguiarvieira.filum.model.ModmailMessage
 import pt.aguiarvieira.filum.model.ModmailThread
 import pt.aguiarvieira.filum.model.ProfileItem
 import pt.aguiarvieira.filum.model.RelUser
+import pt.aguiarvieira.filum.model.RemovalNotice
+import pt.aguiarvieira.filum.model.RemovalReason
 
 /** "mod" is Reddit's name for every subreddit the user moderates, in moderator listings. */
 const val ALL_MODERATED = "mod"
@@ -106,6 +108,32 @@ class ModRepository(
 
     suspend fun reply(id: String, body: String, internal: Boolean, hideAuthor: Boolean): ModmailThread =
         api.modmailReply(id, body, internal, hideAuthor).toModel()
+
+    private val reasons = java.util.concurrent.ConcurrentHashMap<String, List<RemovalReason>>()
+
+    /** The subreddit's saved removal reasons, in its order (cached for the session). */
+    suspend fun removalReasons(subreddit: String): List<RemovalReason> = reasons.getOrPut(subreddit.lowercase()) {
+        val dto = api.removalReasons(subreddit)
+        dto.order.mapNotNull { id -> dto.data[id]?.let { RemovalReason(id, it.title, it.message) } }
+            .ifEmpty { dto.data.map { (id, r) -> RemovalReason(id, r.title, r.message) } }
+    }
+
+    /**
+     * Removes [fullname]; with a [reason], tags it; with a [message] and a [notice] that sends
+     * something, tells the author.
+     */
+    suspend fun remove(fullname: String, reason: RemovalReason?, message: String?, notice: RemovalNotice, note: String?) {
+        api.remove(fullname, spam = false)
+        reason?.let { api.setRemovalReason(fullname, it.id, note) }
+        val type = notice.param
+        if (type != null && !message.isNullOrBlank()) {
+            api.sendRemovalMessage(fullname, reason?.title ?: "Removed", message, type)
+        }
+    }
+
+    /** Starts a conversation with [to] from [subreddit]; returns the new conversation. */
+    suspend fun newModmail(subreddit: String, to: String, subject: String, body: String, hideAuthor: Boolean): ModmailThread =
+        api.newModmail(subreddit, to, subject, body, hideAuthor).toModel()
 
     suspend fun archive(id: String, archived: Boolean) = api.modmailArchive(id, archived)
 

@@ -107,3 +107,13 @@ data class ModmailBanStatusDto(val isBanned: Boolean = false, val isPermanent: B
 
 @Serializable
 data class ModmailMuteStatusDto(val isMuted: Boolean = false, val reason: String? = null, val endDate: String? = null)
+
+/** `api/v1/{sub}/removal_reasons`: reasons keyed by id, plus their order. */
+@Serializable
+data class RemovalReasonsDto(
+    val data: Map<String, RemovalReasonDto> = emptyMap(),
+    val order: List<String> = emptyList(),
+)
+
+@Serializable
+data class RemovalReasonDto(val id: String = "", val title: String = "", val message: String = "")

@@ -37,7 +37,7 @@ import pt.aguiarvieira.filum.di.LocalAppContainer
 import pt.aguiarvieira.filum.model.Post
 import pt.aguiarvieira.filum.ui.markdown.openInCustomTab
 
-private enum class MenuStage { Sheet, Report, Delete, Block, Mod, Flair, Ban, Done }
+private enum class MenuStage { Sheet, Report, Delete, Block, Mod, Flair, Ban, Remove, Done }
 
 /**
  * Everything you can do with a post, as a bottom sheet (long-press in feeds, overflow in the post
@@ -123,11 +123,21 @@ private fun PostMenuContent(
         MenuStage.Mod -> ActionSheet(
             title = "Moderate r/${post.subreddit}",
             onDismiss = { stage = MenuStage.Done },
-            actions = postModActions(post, username, interactions, container.api) { stage = MenuStage.Flair } +
+            actions = postModActions(post, username, interactions, container.api, onRemove = { stage = MenuStage.Remove }) { stage = MenuStage.Flair } +
                 listOfNotNull(
                     SheetAction("Ban u/${post.author}…", Icons.Rounded.Block, destructive = true) { stage = MenuStage.Ban }
                         .takeIf { post.author != "[deleted]" && !post.author.equals(username, ignoreCase = true) },
                 ),
+        )
+        MenuStage.Remove -> pt.aguiarvieira.filum.ui.mod.RemovalDialog(
+            subreddit = post.subreddit,
+            what = "post",
+            onDismiss = { stage = MenuStage.Done },
+            onRemove = { r ->
+                interactions.moderatePost(post, "Removed", { it.copy(mod = post.mod.removedBy(username, spam = false)) }) {
+                    container.moderation.remove(post.fullname, r.reason, r.message, r.notice, r.note)
+                }
+            },
         )
         MenuStage.Ban -> pt.aguiarvieira.filum.ui.mod.BanDialog(
             subreddit = post.subreddit,

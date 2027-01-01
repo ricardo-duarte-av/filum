@@ -110,6 +110,11 @@ class ModViewModel(
     fun approve(item: ModItem) = act(item, "Approved") { api.approve(item.fullname) }
     fun remove(item: ModItem, spam: Boolean) = act(item, if (spam) "Removed as spam" else "Removed") { api.remove(item.fullname, spam) }
 
+    /** Removal with a reason and / or a message to the author. */
+    fun remove(item: ModItem, removal: Removal) = act(item, "Removed") {
+        repo.remove(item.fullname, removal.reason, removal.message, removal.notice, removal.note)
+    }
+
     private fun act(item: ModItem, done: String, call: suspend () -> Unit) {
         handled.update { it + item.key }
         viewModelScope.launch {

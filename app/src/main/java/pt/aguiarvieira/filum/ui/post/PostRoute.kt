@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import pt.aguiarvieira.filum.ui.actions.commentModActions
+import pt.aguiarvieira.filum.ui.actions.removedBy
 import androidx.compose.material.icons.rounded.Shield
 import pt.aguiarvieira.filum.ui.actions.ConfirmBlockDialog
 import androidx.compose.material.icons.rounded.Block
@@ -200,11 +201,18 @@ fun PostRoute(
             onDelete = { vm.deleteComment(menuComment) },
             onBlock = if (username != null) ({ interactions.launchReporting { interactions.blockUser(menuComment.author) } }) else null,
             modActions = if (username != null && post.subreddit.lowercase() in moderated) {
-                commentModActions(menuComment, username, container.api) { done, change, call ->
-                    vm.moderateComment(menuComment, done, change, call)
+                { openRemoval ->
+                    commentModActions(menuComment, username, container.api, onRemove = openRemoval) { done, change, call ->
+                        vm.moderateComment(menuComment, done, change, call)
+                    }
                 }
             } else {
                 null
+            },
+            onRemove = { r ->
+                vm.moderateComment(menuComment, "Removed", { it.copy(mod = it.mod.removedBy(username, spam = false)) }) {
+                    container.moderation.remove(menuComment.fullname, r.reason, r.message, r.notice, r.note)
+                }
             },
             onBan = { name, days, reason, message, note ->
                 interactions.launchReporting {
@@ -216,7 +224,7 @@ fun PostRoute(
     }
 }
 
-private enum class CommentMenuStage { Sheet, Report, Delete, Block, Mod, Ban, Done }
+private enum class CommentMenuStage { Sheet, Report, Delete, Block, Mod, Ban, Remove, Done }
 
 @Composable
 private fun CommentMenu(
@@ -230,8 +238,9 @@ private fun CommentMenu(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onBlock: (() -> Unit)? = null,
-    /** Set when the user moderates the subreddit. */
-    modActions: List<SheetAction>? = null,
+    /** Set when the user moderates the subreddit; given the callback that opens the removal dialog. */
+    modActions: ((openRemoval: () -> Unit) -> List<SheetAction>)? = null,
+    onRemove: (pt.aguiarvieira.filum.ui.mod.Removal) -> Unit = {},
     onBan: (name: String, days: Int?, reason: String?, message: String?, note: String?) -> Unit = { _, _, _, _, _ -> },
 ) {
     val context = LocalContext.current
@@ -284,11 +293,17 @@ private fun CommentMenu(
         CommentMenuStage.Mod -> ActionSheet(
             title = "Moderate u/${comment.author}'s comment",
             onDismiss = { stage = CommentMenuStage.Done },
-            actions = modActions.orEmpty() +
+            actions = modActions?.invoke { stage = CommentMenuStage.Remove }.orEmpty() +
                 listOfNotNull(
                     SheetAction("Ban u/${comment.author}…", Icons.Rounded.Block, destructive = true) { stage = CommentMenuStage.Ban }
                         .takeIf { !deleted && !isMine },
                 ),
+        )
+        CommentMenuStage.Remove -> pt.aguiarvieira.filum.ui.mod.RemovalDialog(
+            subreddit = post.subreddit,
+            what = "comment",
+            onDismiss = { stage = CommentMenuStage.Done },
+            onRemove = onRemove,
         )
         CommentMenuStage.Ban -> pt.aguiarvieira.filum.ui.mod.BanDialog(
             subreddit = post.subreddit,

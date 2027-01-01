@@ -1,6 +1,10 @@
 package pt.aguiarvieira.filum.data.reddit
 
 import io.ktor.client.request.HttpRequestBuilder
+import pt.aguiarvieira.filum.data.reddit.dto.RemovalReasonsDto
+import io.ktor.http.contentType
+import io.ktor.client.request.setBody
+import io.ktor.client.request.post
 import pt.aguiarvieira.filum.data.reddit.dto.RelUserListDto
 import pt.aguiarvieira.filum.data.reddit.dto.ModmailThreadDto
 import pt.aguiarvieira.filum.data.reddit.dto.ModmailListDto
@@ -438,6 +442,52 @@ class RedditApi(private val http: RedditHttp, private val json: Json) {
             val response = http.client.delete("api/mod/conversations/$id/highlight")
             if (!response.status.isSuccess()) throw httpError(response)
         }
+    }
+
+    suspend fun removalReasons(subreddit: String): RemovalReasonsDto =
+        get("api/v1/$subreddit/removal_reasons", RemovalReasonsDto.serializer())
+
+    /** Tags removed [fullname] with a removal reason (shown to moderators and in the mod log). */
+    suspend fun setRemovalReason(fullname: String, reasonId: String, modNote: String?) {
+        val payload = kotlinx.serialization.json.buildJsonObject {
+            put("item_ids", kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive(fullname))))
+            put("reason_id", kotlinx.serialization.json.JsonPrimitive(reasonId))
+            put("mod_note", kotlinx.serialization.json.JsonPrimitive(modNote.orEmpty()))
+        }
+        post("api/v1/modactions/removal_reasons/") { append("json", payload.toString()) }
+    }
+
+    /** Tells the author why [fullname] was removed: a reply (public types) or modmail (private). */
+    suspend fun sendRemovalMessage(fullname: String, title: String, message: String, type: String) {
+        val payload = kotlinx.serialization.json.buildJsonObject {
+            put("item_id", kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive(fullname))))
+            put("title", kotlinx.serialization.json.JsonPrimitive(title))
+            put("message", kotlinx.serialization.json.JsonPrimitive(message))
+            put("type", kotlinx.serialization.json.JsonPrimitive(type))
+        }
+        val path = if (fullname.startsWith("t3_")) "api/v1/modactions/removal_link_message" else "api/v1/modactions/removal_comment_message"
+        val response = http.client.post(path) {
+            contentType(io.ktor.http.ContentType.Application.Json)
+            setBody(payload.toString())
+        }
+        if (!response.status.isSuccess()) throw httpError(response)
+    }
+
+    /** Starts a modmail conversation from [subreddit] to [to]. */
+    suspend fun newModmail(subreddit: String, to: String, subject: String, body: String, hideAuthor: Boolean): ModmailThreadDto {
+        val response = http.client.submitForm(
+            url = "api/mod/conversations",
+            formParameters = Parameters.build {
+                append("srName", subreddit)
+                append("to", to)
+                append("subject", subject.take(100))
+                append("body", body)
+                append("isAuthorHidden", hideAuthor.toString())
+            },
+        )
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) throw httpError(response)
+        return json.decodeFromString(ModmailThreadDto.serializer(), text)
     }
 
     /** Unread modmail per folder ("new", "inprogress", "mod", …). */

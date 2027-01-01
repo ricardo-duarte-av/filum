@@ -47,6 +47,7 @@ fun postModActions(
     username: String?,
     interactions: InteractionRepository,
     api: RedditApi,
+    onRemove: () -> Unit,
     onFlair: () -> Unit,
 ): List<SheetAction> = buildList {
     val id = post.fullname
@@ -57,9 +58,7 @@ fun postModActions(
         })
     }
     if (mod?.isRemoved != true) {
-        add(SheetAction("Remove", Icons.Rounded.RemoveCircle, destructive = true) {
-            interactions.moderatePost(post, "Removed", { it.copy(mod = post.mod.removedBy(username, spam = false)) }) { api.remove(id, spam = false) }
-        })
+        add(SheetAction("Remove…", Icons.Rounded.RemoveCircle, destructive = true, onClick = onRemove))
         add(SheetAction("Remove as spam", Icons.Rounded.Report, destructive = true) {
             interactions.moderatePost(post, "Removed as spam", { it.copy(mod = post.mod.removedBy(username, spam = true)) }) { api.remove(id, spam = true) }
         })
@@ -117,6 +116,7 @@ fun commentModActions(
     comment: CommentNode.Item,
     username: String?,
     api: RedditApi,
+    onRemove: () -> Unit,
     moderate: (done: String?, change: (CommentNode.Item) -> CommentNode.Item, call: suspend () -> Unit) -> Unit,
 ): List<SheetAction> = buildList {
     val id = comment.fullname
@@ -127,9 +127,7 @@ fun commentModActions(
         })
     }
     if (mod?.isRemoved != true) {
-        add(SheetAction("Remove", Icons.Rounded.RemoveCircle, destructive = true) {
-            moderate("Removed", { it.copy(mod = it.mod.removedBy(username, spam = false)) }) { api.remove(id, spam = false) }
-        })
+        add(SheetAction("Remove…", Icons.Rounded.RemoveCircle, destructive = true, onClick = onRemove))
         add(SheetAction("Remove as spam", Icons.Rounded.Report, destructive = true) {
             moderate("Removed as spam", { it.copy(mod = it.mod.removedBy(username, spam = true)) }) { api.remove(id, spam = true) }
         })

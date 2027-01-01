@@ -98,3 +98,15 @@ data class ModmailThread(
     val userMuted: Boolean = false,
     val userAccountAge: String? = null,
 )
+
+/** One of a subreddit's saved removal reasons: [message] is the text sent to the author. */
+@Immutable
+data class RemovalReason(val id: String, val title: String, val message: String)
+
+/** How the author hears about a removal. [param] is Reddit's `type`; null sends nothing. */
+enum class RemovalNotice(val param: String?, val label: String) {
+    CommentAsSubreddit("public_as_subreddit", "Reply as the subreddit"),
+    Comment("public", "Reply as me"),
+    Modmail("private", "Send as modmail"),
+    Silent(null, "Don't tell them"),
+}

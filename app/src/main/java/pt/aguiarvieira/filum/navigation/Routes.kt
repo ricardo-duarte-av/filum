@@ -82,6 +82,10 @@ data class NewMessageKey(val to: String? = null, val subject: String? = null, va
 @Serializable
 data class ModKey(val subreddit: String? = null) : NavKey
 
+/** Starts a modmail conversation, optionally from [subreddit] and to [to]. */
+@Serializable
+data class NewModmailKey(val subreddit: String? = null, val to: String? = null) : NavKey
+
 /** One modmail conversation. */
 @Serializable
 data class ModmailThreadKey(val conversationId: String) : NavKey
