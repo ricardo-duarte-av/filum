@@ -1,8 +1,5 @@
 package pt.aguiarvieira.filum.ui.markdown
 
-import android.content.Context
-import android.net.Uri
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,12 +42,6 @@ import com.mikepenz.markdown.model.rememberMarkdownState
 
 /** Where in-app links go. Provided by the navigation host. */
 val LocalRedditLinkHandler = staticCompositionLocalOf<(RedditLink) -> Unit> { {} }
-
-fun openInCustomTab(context: Context, url: String) {
-    runCatching {
-        CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, Uri.parse(url))
-    }
-}
 
 /**
  * Reddit markdown with Material 3 styling. Parsed synchronously so rows in a lazy list don't flash.
