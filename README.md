@@ -23,18 +23,40 @@ A Reddit client for Android, written in Kotlin with Jetpack Compose and designed
     origin as the user swipes.
 - Three feed layouts: **List**, **Card** and **Gallery**, switchable per feed.
 
-## Roadmap
+## Features
 
-| # | Milestone | Scope |
-|---|-----------|-------|
-| **M0** | Foundation | Gradle/version catalog, Expressive theme, Nav3 shell with shared axis + container transform + predictive back, List/Card/Gallery on sample data, signed CI builds, screenshot CI |
-| **M1** | API core & auth | Ktor + kotlinx.serialization models for Reddit things (`t1` comment, `t3` link, `t5` subreddit, `more`, Listing), OAuth2 installed-app flow via Custom Tabs, app-only (logged-out) tokens, token refresh, encrypted token storage, rate-limit awareness (`X-Ratelimit-*`), user-supplied client-ID override |
-| **M2** | Feeds | Home / Popular / All / subreddit feeds with Paging 3, sort + time filters, per-feed layout memory, Coil 3 previews (Reddit `preview` resolutions), NSFW & spoiler blur, pull-to-refresh |
-| **M3** | Post & comments | Threaded, collapsible comments, Reddit markdown rendering, "load more" / "continue this thread", comment sorts, OP/mod/admin highlights |
-| **M4** | Media | Zoomable image viewer with shared element entry, Reddit galleries, v.redd.it (DASH/HLS) + GIFs via Media3, imgur/redgifs/streamable resolution, download & share |
-| **M5** | Interactions | Vote, save, hide, report; reply/edit/delete with a markdown composer; submit text/link posts with flair; open reddit.com / redd.it / v.redd.it / redgifs links from other apps |
-| **M6** | Navigation & discovery | Navigation drawer (feeds, inbox with unread badge, profile, saved, filterable subscriptions, custom feeds), subreddit header with Join/Leave, search (posts, communities, people), user profiles (posts, comments, saved, upvoted, hidden), inbox & private messages, multireddits, image posts, open reddit.com/u/ links |
-| **M7** | Polish & release | Settings, multiple accounts, adaptive list-detail layouts (tablets/foldables), Room offline cache, accessibility pass, baseline profiles, release notes |
+- **Feeds:** Home, Popular, All, subreddits, custom feeds, saved posts and user profiles, with every
+  Reddit sort and time range. Each feed remembers its layout.
+- **Posts and comments:** threaded, collapsible comments with Reddit markdown, spoilers, inline
+  images and GIFs, "load more" and "continue this thread". Swipe a comment to upvote or reply.
+- **Media:** a zoomable image viewer, galleries, Reddit videos (HLS/DASH) and GIFs, imgur, RedGifs
+  and Streamable. Downloads keep their sound. Link posts open in the app that owns them (YouTube…).
+- **Interactions:** vote, save, hide, report; reply, edit and delete; submit text, link and image
+  posts with flair; inbox and private messages.
+- **Reddit links open in Filum:** reddit.com, redd.it, v.redd.it, i.redd.it and RedGifs links from
+  other apps.
+- **Look and feel:** dynamic colour, a pure-black option, and cards that take their colours from
+  their images. Tablets and foldables show the list and the post side by side.
+
+## Screenshots
+
+The screenshots use made-up posts, people and drawings, so they show no one's content.
+
+| Cards | Gallery | List |
+|:-:|:-:|:-:|
+| <img src="docs/screenshots/feed-card-light.png" width="260" alt="Card feed, light theme"> | <img src="docs/screenshots/feed-gallery-dark.png" width="260" alt="Gallery feed, dark theme"> | <img src="docs/screenshots/feed-list-dark.png" width="260" alt="List feed, dark theme"> |
+| **Comments** | **Media viewer** | **Subreddit** |
+| <img src="docs/screenshots/post-comments-light.png" width="260" alt="Post with threaded comments"> | <img src="docs/screenshots/media-viewer-dark.png" width="260" alt="Gallery image in the media viewer"> | <img src="docs/screenshots/subreddit-top-light.png" width="260" alt="Subreddit with its header"> |
+| **Navigation drawer** | **Settings** | **About** |
+| <img src="docs/screenshots/drawer-light.png" width="260" alt="Navigation drawer"> | <img src="docs/screenshots/settings-dark.png" width="260" alt="Settings, dark theme"> | <img src="docs/screenshots/about-light.png" width="260" alt="About screen"> |
+
+<img src="docs/screenshots/feed-card-tablet-light.png" width="800" alt="Card feed on a tablet">
+
+## Install
+
+Download the APK from the [latest release](https://github.com/ricardo-duarte-av/filum/releases/latest),
+or the rolling [nightly](https://github.com/ricardo-duarte-av/filum/releases/tag/nightly) built from
+every push to `main`. Both are signed with the same key, so either installs over the other.
 
 ## Reddit API setup
 
