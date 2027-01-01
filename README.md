@@ -56,7 +56,8 @@ The screenshots use made-up posts, people and drawings, so they show no one's co
 
 Download the APK from the [latest release](https://github.com/ricardo-duarte-av/filum/releases/latest),
 or the rolling [nightly](https://github.com/ricardo-duarte-av/filum/releases/tag/nightly) built from
-every push to `main`. Both are signed with the same key, so either installs over the other.
+every push to `main`. Both are signed with the same key, so a newer build of either installs over
+the one you have without uninstalling.
 
 ## Reddit API setup
 
