@@ -206,11 +206,17 @@ fun PostRoute(
             } else {
                 null
             },
+            onBan = { name, days, reason, message, note ->
+                interactions.launchReporting {
+                    interactions.moderate { container.moderation.ban(post.subreddit, name, days, reason, message, note) }
+                    container.messenger.show("Banned u/$name from r/${post.subreddit}")
+                }
+            },
         )
     }
 }
 
-private enum class CommentMenuStage { Sheet, Report, Delete, Block, Mod, Done }
+private enum class CommentMenuStage { Sheet, Report, Delete, Block, Mod, Ban, Done }
 
 @Composable
 private fun CommentMenu(
@@ -226,6 +232,7 @@ private fun CommentMenu(
     onBlock: (() -> Unit)? = null,
     /** Set when the user moderates the subreddit. */
     modActions: List<SheetAction>? = null,
+    onBan: (name: String, days: Int?, reason: String?, message: String?, note: String?) -> Unit = { _, _, _, _, _ -> },
 ) {
     val context = LocalContext.current
     var stage by remember { mutableStateOf(CommentMenuStage.Sheet) }
@@ -277,7 +284,17 @@ private fun CommentMenu(
         CommentMenuStage.Mod -> ActionSheet(
             title = "Moderate u/${comment.author}'s comment",
             onDismiss = { stage = CommentMenuStage.Done },
-            actions = modActions.orEmpty(),
+            actions = modActions.orEmpty() +
+                listOfNotNull(
+                    SheetAction("Ban u/${comment.author}…", Icons.Rounded.Block, destructive = true) { stage = CommentMenuStage.Ban }
+                        .takeIf { !deleted && !isMine },
+                ),
+        )
+        CommentMenuStage.Ban -> pt.aguiarvieira.filum.ui.mod.BanDialog(
+            subreddit = post.subreddit,
+            initialName = comment.author,
+            onDismiss = { stage = CommentMenuStage.Done },
+            onBan = { name, days, reason, message, note -> onBan(name, days, reason, message, note) },
         )
         CommentMenuStage.Block -> ConfirmBlockDialog(
             name = comment.author,
