@@ -1,7 +1,10 @@
 name: Personal build
 
 # A release APK with the repository's own Reddit client ID and secret baked in, so setup is
-# skipped. The repo is public, so:
+# skipped. Meant to be run in your own fork or private copy (see "Build your own" in README.md).
+# Required secrets: REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET, APK_PASSWORD. Optional:
+# FILUM_KEYSTORE_BASE64 + FILUM_KEYSTORE_PASSWORD + FILUM_KEY_ALIAS (without them every build gets a
+# new throwaway signing key, so updates need an uninstall first). The repo may be public, so:
 # - the credentials come only from repository secrets (never from workflow inputs, which are public);
 # - the APK is published only inside an AES-256 zip, with the password in the APK_PASSWORD secret;
 # - Gradle caches are only read, never saved (a fork's pull request can read this repo's caches);
@@ -32,12 +35,12 @@ jobs:
         env:
           CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
           APK_PASSWORD: ${{ secrets.APK_PASSWORD }}
-          KEYSTORE: ${{ secrets.FILUM_KEYSTORE_BASE64 }}
+          CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
         run: |
-          if [ -n "$CLIENT_ID" ] && [ -n "$APK_PASSWORD" ] && [ -n "$KEYSTORE" ]; then
+          if [ -n "$CLIENT_ID" ] && [ -n "$CLIENT_SECRET" ] && [ -n "$APK_PASSWORD" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::REDDIT_CLIENT_ID, APK_PASSWORD or the keystore secret is missing; skipping the personal build."
+            echo "::notice::REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET or APK_PASSWORD is missing; skipping the personal build."
           fi
 
       - uses: actions/checkout@v7
@@ -54,12 +57,27 @@ jobs:
         with:
           cache-read-only: true
 
-      - name: Restore release keystore
+      - name: Signing key
         if: steps.check.outputs.ok == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.FILUM_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FILUM_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.FILUM_KEY_ALIAS }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/filum-release.p12"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/filum-release.p12"
+            echo "FILUM_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "FILUM_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key in the secrets: this APK gets a new throwaway key, so it won't install over an earlier build (uninstall first). See README.md, Build your own."
+            pw=$(openssl rand -hex 24)
+            echo "::add-mask::$pw"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/filum-release.p12" -storetype PKCS12 \
+              -storepass "$pw" -alias filum -keyalg RSA -keysize 4096 -validity 10000 \
+              -dname "CN=Filum personal build" > /dev/null
+            echo "FILUM_KEYSTORE_PASSWORD=$pw" >> "$GITHUB_ENV"
+            echo "FILUM_KEY_ALIAS=filum" >> "$GITHUB_ENV"
+          fi
           echo "FILUM_KEYSTORE_FILE=$RUNNER_TEMP/filum-release.p12" >> "$GITHUB_ENV"
           echo "FILUM_VERSION_NAME=personal-$(date -u +%Y%m%d)-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
@@ -71,14 +89,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           code=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&per_page=1" -q '.workflow_runs[0].run_number // empty')
-          [ -n "$code" ] || code=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?per_page=1" -q '.workflow_runs[0].run_number')
-          echo "FILUM_VERSION_CODE=$code" >> "$GITHUB_ENV"
+          [ -n "$code" ] || code=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?per_page=1" -q '.workflow_runs[0].run_number // empty' || true)
+          # A fork where Build never ran: this workflow's own run number.
+          echo "FILUM_VERSION_CODE=${code:-$GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
 
       - name: Assemble release
         if: steps.check.outputs.ok == 'true'
         env:
-          FILUM_KEYSTORE_PASSWORD: ${{ secrets.FILUM_KEYSTORE_PASSWORD }}
-          FILUM_KEY_ALIAS: ${{ secrets.FILUM_KEY_ALIAS }}
           FILUM_DEFAULT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
           FILUM_DEFAULT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
         # No configuration cache and no build cache: nothing built with the credentials is kept.
