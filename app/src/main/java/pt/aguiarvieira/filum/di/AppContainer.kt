@@ -46,7 +46,12 @@ class AppContainer(context: Context) {
     }
 
     val auth = RedditAuth(
-        store = EncryptedAuthStore(context, KeystoreSecretBox(), json),
+        store = pt.aguiarvieira.filum.data.reddit.auth.DefaultClientAuthStore(
+            EncryptedAuthStore(context, KeystoreSecretBox(), json),
+            pt.aguiarvieira.filum.BuildConfig.DEFAULT_CLIENT_ID.takeIf { it.isNotBlank() }?.let {
+                pt.aguiarvieira.filum.data.reddit.auth.ClientCredentials(it, pt.aguiarvieira.filum.BuildConfig.DEFAULT_CLIENT_SECRET)
+            },
+        ),
         http = tokenHttp,
         json = json,
     )

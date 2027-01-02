@@ -1,0 +1,94 @@
+name: Personal build
+
+# A release APK with the repository's own Reddit client ID and secret baked in, so setup is
+# skipped. The repo is public, so:
+# - the credentials come only from repository secrets (never from workflow inputs, which are public);
+# - the APK is published only inside an AES-256 zip, with the password in the APK_PASSWORD secret;
+# - Gradle caches are only read, never saved (a fork's pull request can read this repo's caches);
+# - it never runs for pull requests, and it skips when any of the secrets is missing.
+# Public nightlies and tagged releases stay credential-free.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: personal-build
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  personal:
+    name: Personal APK (encrypted)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check secrets
+        id: check
+        env:
+          CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          APK_PASSWORD: ${{ secrets.APK_PASSWORD }}
+          KEYSTORE: ${{ secrets.FILUM_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$CLIENT_ID" ] && [ -n "$APK_PASSWORD" ] && [ -n "$KEYSTORE" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::REDDIT_CLIENT_ID, APK_PASSWORD or the keystore secret is missing; skipping the personal build."
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.check.outputs.ok == 'true'
+
+      - uses: actions/setup-java@v6
+        if: steps.check.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+        if: steps.check.outputs.ok == 'true'
+        with:
+          cache-read-only: true
+
+      - name: Restore release keystore
+        if: steps.check.outputs.ok == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FILUM_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/filum-release.p12"
+          echo "FILUM_KEYSTORE_FILE=$RUNNER_TEMP/filum-release.p12" >> "$GITHUB_ENV"
+          echo "FILUM_VERSION_NAME=personal-$(date -u +%Y%m%d)-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Assemble release
+        if: steps.check.outputs.ok == 'true'
+        env:
+          FILUM_KEYSTORE_PASSWORD: ${{ secrets.FILUM_KEYSTORE_PASSWORD }}
+          FILUM_KEY_ALIAS: ${{ secrets.FILUM_KEY_ALIAS }}
+          FILUM_DEFAULT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          FILUM_DEFAULT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+        # No configuration cache and no build cache: nothing built with the credentials is kept.
+        run: ./gradlew --stacktrace --no-configuration-cache --no-build-cache assembleRelease
+
+      - name: Encrypt
+        if: steps.check.outputs.ok == 'true'
+        env:
+          APK_PASSWORD: ${{ secrets.APK_PASSWORD }}
+        run: |
+          mkdir -p out
+          apk="filum-$FILUM_VERSION_NAME.apk"
+          cp app/build/outputs/apk/release/*.apk "out/$apk"
+          cd out
+          7z a -tzip -mem=AES256 -p"$APK_PASSWORD" "../filum-personal.zip" "$apk" > /dev/null
+          cd ..
+          rm -rf out app/build/outputs "$RUNNER_TEMP/filum-release.p12"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.check.outputs.ok == 'true'
+        with:
+          name: filum-personal
+          path: filum-personal.zip
+          if-no-files-found: error
+          retention-days: 14

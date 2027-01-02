@@ -42,3 +42,16 @@ class EncryptedAuthStore(
         return runCatching { json.decodeFromString(AuthState.serializer(), plain) }.getOrDefault(AuthState())
     }
 }
+
+/**
+ * Uses [default] (a personal build's baked-in client) whenever no client is stored. The first
+ * update saves it, so a public build installed over a personal one keeps working.
+ */
+class DefaultClientAuthStore(private val inner: AuthStore, private val default: ClientCredentials?) : AuthStore {
+    private fun AuthState.withDefault() = if (client == null && default != null) copy(client = default) else this
+
+    override val state: Flow<AuthState> = inner.state.map { it.withDefault() }
+
+    override suspend fun update(transform: (AuthState) -> AuthState): AuthState =
+        inner.update { transform(it.withDefault()) }.withDefault()
+}

@@ -89,6 +89,12 @@ links in Filum** (or Settings → Apps → Filum → Open by default → Add lin
 - **Screenshots** (`.github/workflows/screenshots.yml`): Roborazzi JVM screenshots from fixed sample
   data, every layout in light and dark. Manual (`workflow_dispatch`) or called by tagged builds.
   Screenshots are attached to the release.
+- **Personal build** (`.github/workflows/personal.yml`): on pushes to `main` (or run by hand), a
+  release APK with the repository's own Reddit client baked in, so setup is skipped. The client ID
+  and secret come from the `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` secrets; the APK is uploaded
+  only as an artifact inside an AES-256 zip whose password is the `APK_PASSWORD` secret. It skips
+  when those secrets are missing, never runs for pull requests, and never saves Gradle caches.
+  A **script** app only lets its listed developers log in, so this suits personal use.
 
 Signing secrets: `FILUM_KEYSTORE_BASE64`, `FILUM_KEYSTORE_PASSWORD`, `FILUM_KEY_ALIAS`.
 

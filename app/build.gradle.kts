@@ -30,9 +30,13 @@ android {
         versionCode = ciVersionCode
         versionName = ciVersionName
 
-        // Reddit API credentials are NOT baked in (the repo and its APKs are public): the user
-        // enters their own client ID / secret on first launch, stored encrypted on device.
+        // Reddit API credentials are NOT baked into public builds (the repo and its APKs are
+        // public): the user enters their own client ID / secret on first launch, stored encrypted
+        // on device. Only the personal-build workflow sets these, from repository secrets, and
+        // ships that APK in an encrypted zip. Empty means "ask on first launch".
         buildConfigField("String", "REDDIT_REDIRECT_URI", "\"pt.aguiarvieira.filum://oauth\"")
+        buildConfigField("String", "DEFAULT_CLIENT_ID", "\"${env("FILUM_DEFAULT_CLIENT_ID").orEmpty()}\"")
+        buildConfigField("String", "DEFAULT_CLIENT_SECRET", "\"${env("FILUM_DEFAULT_CLIENT_SECRET").orEmpty()}\"")
         manifestPlaceholders["redirectScheme"] = "pt.aguiarvieira.filum"
     }
 
