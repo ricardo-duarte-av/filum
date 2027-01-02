@@ -9,7 +9,7 @@ plugins {
 fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
 
 val keystoreFile = env("FILUM_KEYSTORE_FILE")
-val ciVersionCode = env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+val ciVersionCode = (env("FILUM_VERSION_CODE") ?: env("GITHUB_RUN_NUMBER"))?.toIntOrNull() ?: 1
 val ciVersionName = env("FILUM_VERSION_NAME") ?: env("GITHUB_REF_NAME")
     ?.takeIf { env("GITHUB_REF_TYPE") == "tag" }
     ?.removePrefix("v")
